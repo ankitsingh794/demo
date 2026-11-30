@@ -6,7 +6,7 @@ A futuristic anime sci-fi / fantasy magical HUD compass designed to lock onto a 
 
 ## 🎯 Target Coordinate & 15m Margin
 
-* **Destination Coordinates**: `22.593239° N, 88.431552° E`
+* **Destination Coordinates**: `22.5927222° N, 88.4312336° E`
 * **Geo-Lock Error Margin**: `15.0 meters` (Configurable via EDIT button)
 * **Status**: Continuous live calculation via **Haversine Distance** & **Forward Azimuth Bearing** equations.
 

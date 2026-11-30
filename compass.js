@@ -8,14 +8,14 @@
 // State Configuration
 // ============================================================================
 const state = {
-  // Target location (Updated Destination: 22.593239, 88.431552)
-  targetLat: 22.593239,
-  targetLng: 88.431552,
+  // Target location (Updated Destination: 22.5927222, 88.4312336)
+  targetLat: 22.5927222,
+  targetLng: 88.4312336,
   errorMarginMeters: 15.0, // 15 meters geo-lock threshold
 
   // Current position (starts ~23.8m away for immediate testing)
-  currentLat: 22.593419,
-  currentLng: 88.431678,
+  currentLat: 22.592902,
+  currentLng: 88.431360,
   gpsAccuracy: 3.5,
 
   // Device orientation / heading (degrees, 0 = North, 90 = East)
