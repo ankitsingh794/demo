@@ -31,24 +31,30 @@ When walking inside the **10-meter circle** of the selected destination:
      - A celebratory anime fanfare plays (synthesized via Web Audio API).
      - Banner proclaims: `✨ 100% SPHERE ANCHORED // LOCATION SECURED (15s COMPLETED)`.
 
-## 🏢 Dynamic Z-Axis & Floor Position Engine (Sensor Fusion)
+## 🏢 Dynamic Z-Axis & Floor Position Engine (Kalman Filter Fusion)
 
 A 100% dynamic, multi-sensor vertical tracking module that automatically switches floors in real time as you change physical position with your device:
 
+* **Default 1st Floor (`1F`) Anchoring**:
+  - Automatically fetches the user's initial altitude and anchors it as the **1st Floor (`1F` / $+3.0\text{m}$)**.
+  - Ground Floor is established as $Z_{\text{base}} = Z_{\text{current}} - 3.0\text{m}$.
+  - Walking down to Ground automatically lands at `G` ($0.0\text{m}$), and climbing up transitions to `2F` ($+6.0\text{m}$).
+* **1D Extended Kalman Filter (EKF)**:
+  - Fuses high-frequency vertical accelerometer motion with GPS altitude and barometric pressure.
+  - Dynamically weights measurement noise covariance ($R$) based on live GPS `altitudeAccuracy`, rejecting noise and indoor drift while preserving instant reaction to stair steps and elevator movement.
+* **Elevation Enhancement Parameters (`⚙️ TUNE`)**:
+  - **Floor Clearance Height**: Adjustable from $2.5\text{m}$ to $4.5\text{m}$ (default $3.0\text{m}$).
+  - **Motion Sensitivity Gain**: Multiplier from $0.5\times$ to $2.5\times$ (default $1.2\times$).
+  - **Noise Filter Mode**: Toggle between Adaptive Kalman Filter, Medium Smoothing, or Raw Sensors.
+  - **Quick Floor Anchors**: One-tap buttons `SET 1F` and `SET G` to re-anchor anytime.
 * **Real-Time Inertial Motion Tracking (`DeviceMotionEvent`)**:
-  - Uses the smartphone's accelerometer and gravity vector to extract linear vertical acceleration ($a_v$) independent of phone tilt.
-  - **Stair Climbing & Descent Detection**: Detects vertical stair strides ($\approx +0.19\text{m}$ / step). Climbing a standard flight of 15–16 steps ($\approx 3.0\text{m}$) automatically triggers a dynamic transition from `G` to `1F`, `2F`, etc.
-  - **Elevator & Movement Dynamics**: Tracks vertical velocity ($v_z$) and displacement over time.
-* **Continuous GPS Fused Location Provider**:
-  - Aggressively queries GPS altitude (`position.coords.altitude`) with `maximumAge: 0` every 2.5 seconds to continuously feed fresh elevation data.
-  - Smooths GPS altitude via an Exponential Moving Average (EMA) and fuses it with inertial tracking.
-* **Hardware Barometric Pressure (`window.Barometer`)**:
-  - Detects micro-altitude variations ($\approx 8.43\text{m/hPa}$) on devices equipped with an air pressure sensor.
-* **Dynamic Floor Determination & Hysteresis**:
-  - Height per floor: $3.0\text{ meters}$.
-  - Floor threshold hysteresis ($1.8\text{m}$ margin) prevents bouncing near floor boundaries.
-  - Automatic floor transition chime (`playFloorShift`) and neon anime glow animation (`.floor-shifted`) when the device moves to a new floor.
-* **Zero Hard-Coded Buttons**: All floor transitions happen automatically from live physical movement. A single `RE-ZERO` button allows re-anchoring your baseline if desired.
+  - Extracts linear vertical acceleration ($a_v$) relative to gravity independent of phone tilt.
+  - **Stair Climbing & Descent Detection**: Detects stair step impulses ($\approx +0.19\text{m}$ / step) to trigger dynamic floor transitions.
+* **Continuous GPS Fused Location Polling**:
+  - Continuously queries GPS altitude (`maximumAge: 0`) every 2.5 seconds.
+* **Dynamic Audiovisual Feedback**:
+  - Hysteresis grid ($1.8\text{m}$ deadband) prevents boundary jitter.
+  - Harmonic floor chime (`playFloorShift`) and neon anime glow (`.floor-shifted`) on floor changes.
 
 ---
 

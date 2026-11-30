@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Noto+Sans+JP:wght@500;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=4.5">
+  <link rel="stylesheet" href="style.css?v=5.0">
 </head>
 <body class="anime-body">
   <!-- Dynamic anime particle starfield canvas -->
@@ -17,7 +17,7 @@
     <!-- Top Anime HUD Header (Compact for all screen resolutions) -->
     <header class="hud-header">
       <div class="hud-top-line">
-        <span class="hud-tag">AETHER-NAV // SYS.v4.5</span>
+        <span class="hud-tag">AETHER-NAV // SYS.v5.0</span>
         <span class="hud-status-badge" id="hud-status-badge">
           <span class="badge-dot"></span>
           <span id="lock-state-text">SEEKING GPS...</span>
@@ -386,24 +386,30 @@
             <span class="floor-icon" id="floor-trend-icon">🏢</span>
             <span class="floor-title">Z-AXIS // FLOOR TRACKER</span>
           </div>
-          <span class="floor-trend-badge" id="floor-trend-badge">LEVEL STABLE</span>
+          <div class="floor-header-badges">
+            <span class="floor-trend-badge" id="floor-trend-badge">LEVEL STABLE</span>
+            <button class="btn-floor-tune-toggle" id="btn-floor-tune-toggle" title="Elevation Tuning Parameters">⚙️ TUNE</button>
+          </div>
         </div>
 
         <div class="floor-main-row">
           <div class="floor-level-display">
-            <span class="floor-level-val" id="val-floor-number">G</span>
-            <span class="floor-level-name" id="val-floor-name">GROUND FLOOR</span>
+            <span class="floor-level-val" id="val-floor-number">1F</span>
+            <div class="floor-name-group">
+              <span class="floor-level-name" id="val-floor-name">1ST FLOOR</span>
+              <span class="floor-baseline-indicator" id="floor-base-tag">ANCHORED: 1ST FLOOR</span>
+            </div>
           </div>
 
           <!-- Vertical Elevation Mini-Gauge -->
           <div class="vertical-gauge-container">
             <div class="v-gauge-track">
-              <div class="v-gauge-marker" id="v-gauge-marker" style="bottom: 50%;"></div>
-              <div class="v-gauge-center-line"></div>
+              <div class="v-gauge-marker" id="v-gauge-marker" style="bottom: 60%;"></div>
+              <div class="v-gauge-center-line" title="Ground Level (0m)"></div>
             </div>
             <div class="v-gauge-readout">
-              <span id="val-rel-altitude">+0.0 m</span>
-              <small>REL TO BASE</small>
+              <span id="val-rel-altitude">+3.0 m</span>
+              <small>REL TO GROUND</small>
             </div>
           </div>
         </div>
@@ -416,8 +422,41 @@
             <span id="baro-readout" style="display: none;">BARO: <strong id="val-baro-pressure">-- hPa</strong></span>
           </div>
           <div class="floor-fusion-info">
-            <span class="floor-fusion-badge" id="floor-fusion-badge">⚡ DYNAMIC FUSION</span>
-            <button class="btn-floor-rezero" id="btn-floor-calibrate" title="Re-zero current height as Ground Floor (0F)">RE-ZERO</button>
+            <span class="floor-fusion-badge" id="floor-fusion-badge">⚡ KALMAN FUSION</span>
+            <div class="floor-quick-btns">
+              <button class="btn-floor-rezero active" id="btn-anchor-1f" title="Lock current altitude as 1st Floor (1F)">SET 1F</button>
+              <button class="btn-floor-rezero" id="btn-floor-calibrate" title="Re-zero current height as Ground Floor (0F)">SET G</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Elevation Enhancement Parameters Drawer (Collapsible) -->
+        <div class="floor-tuner-drawer" id="floor-tuner-drawer" style="display: none;">
+          <div class="tuner-title-bar">
+            <span>⚙️ ELEVATION ENHANCEMENT PARAMETERS</span>
+            <span class="tuner-close" id="btn-tuner-close">✕</span>
+          </div>
+          <div class="tuner-body">
+            <div class="tuner-row">
+              <label>FLOOR HEIGHT (<span id="disp-param-height">3.0</span> m):</label>
+              <input type="range" id="param-floor-height" min="2.5" max="4.5" step="0.1" value="3.0" class="hud-slider">
+            </div>
+            <div class="tuner-row">
+              <label>MOTION SENSITIVITY (<span id="disp-param-gain">1.2</span>x):</label>
+              <input type="range" id="param-motion-gain" min="0.5" max="2.5" step="0.1" value="1.2" class="hud-slider">
+            </div>
+            <div class="tuner-row">
+              <label>NOISE REJECTION FILTER:</label>
+              <select id="param-filter-mode" class="hud-select">
+                <option value="high" selected>Adaptive Kalman Filter (Recommended)</option>
+                <option value="medium">Medium Smoothing Filter</option>
+                <option value="raw">Fast / Raw Sensor Mode</option>
+              </select>
+            </div>
+            <div class="tuner-btn-row">
+              <button class="btn-hud btn-tune-action" id="btn-drawer-anchor-1f">📍 ANCHOR AS 1ST FLOOR</button>
+              <button class="btn-hud btn-tune-action" id="btn-drawer-anchor-g">🏢 ANCHOR AS GROUND</button>
+            </div>
           </div>
         </div>
       </div>
@@ -474,6 +513,6 @@
     </div>
   </div>
 
-  <script src="compass.js?v=4.5"></script>
+  <script src="compass.js?v=5.0"></script>
 </body>
 </html>
