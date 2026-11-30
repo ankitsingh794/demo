@@ -31,24 +31,24 @@ When walking inside the **10-meter circle** of the selected destination:
      - A celebratory anime fanfare plays (synthesized via Web Audio API).
      - Banner proclaims: `✨ 100% SPHERE ANCHORED // LOCATION SECURED (15s COMPLETED)`.
 
-## 🏢 Z-Axis Elevation & Floor Level Tracker
+## 🏢 Dynamic Z-Axis & Floor Position Engine (Sensor Fusion)
 
-A dedicated vertical telemetry module that measures changes in vertical height (Z-axis) to determine what floor you are currently on:
+A 100% dynamic, multi-sensor vertical tracking module that automatically switches floors in real time as you change physical position with your device:
 
-* **Real Altitude Tracking**: Reads `position.coords.altitude` and `altitudeAccuracy` directly from GPS hardware.
-* **Barometric Pressure Sensor**: Detects micro-altitude changes via the hardware Barometer Generic Sensor API (`window.Barometer`, $\approx 8.43\text{m/hPa}$) when supported by the device.
-* **Floor Level Determination**:
-  - Baseline altitude $Z_0$ is automatically locked to Ground Floor (`G`) on first fix.
-  - Computes relative elevation $\Delta Z = Z - Z_0$.
-  - Maps height to floors based on standard architectural floor height ($3.0\text{ meters}$ per floor):
-    - `G`: Ground Floor ($0\text{m}$)
-    - `1F`, `2F`, `3F`, ...: Upper floors
-    - `B1`, `B2`: Basements (below ground level)
-* **Vertical Trend Dynamics**: Detects vertical velocity trends (`▲ ASCENDING`, `▼ DESCENDING`, `LEVEL STABLE`).
-* **Vertical Mini-Gauge**: Real-time anime vertical gauge with central zero-marker and range of $\pm 15\text{m}$ ($\pm 5$ floors).
-* **Calibration & Adjustment Controls**:
-  - `SET GROUND`: Recalibrates current height/pressure as Ground Floor ($0\text{F}$).
-  - `+1F` / `-1F`: Manual override step buttons for indoor multi-story navigation where GPS satellite visibility is obstructed.
+* **Real-Time Inertial Motion Tracking (`DeviceMotionEvent`)**:
+  - Uses the smartphone's accelerometer and gravity vector to extract linear vertical acceleration ($a_v$) independent of phone tilt.
+  - **Stair Climbing & Descent Detection**: Detects vertical stair strides ($\approx +0.19\text{m}$ / step). Climbing a standard flight of 15–16 steps ($\approx 3.0\text{m}$) automatically triggers a dynamic transition from `G` to `1F`, `2F`, etc.
+  - **Elevator & Movement Dynamics**: Tracks vertical velocity ($v_z$) and displacement over time.
+* **Continuous GPS Fused Location Provider**:
+  - Aggressively queries GPS altitude (`position.coords.altitude`) with `maximumAge: 0` every 2.5 seconds to continuously feed fresh elevation data.
+  - Smooths GPS altitude via an Exponential Moving Average (EMA) and fuses it with inertial tracking.
+* **Hardware Barometric Pressure (`window.Barometer`)**:
+  - Detects micro-altitude variations ($\approx 8.43\text{m/hPa}$) on devices equipped with an air pressure sensor.
+* **Dynamic Floor Determination & Hysteresis**:
+  - Height per floor: $3.0\text{ meters}$.
+  - Floor threshold hysteresis ($1.8\text{m}$ margin) prevents bouncing near floor boundaries.
+  - Automatic floor transition chime (`playFloorShift`) and neon anime glow animation (`.floor-shifted`) when the device moves to a new floor.
+* **Zero Hard-Coded Buttons**: All floor transitions happen automatically from live physical movement. A single `RE-ZERO` button allows re-anchoring your baseline if desired.
 
 ---
 
