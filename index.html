@@ -2,22 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>AetherLock // Anime Geo-Lock Compass</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Noto+Sans+JP:wght@500;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3.0">
 </head>
 <body class="anime-body">
   <!-- Dynamic anime particle starfield canvas -->
   <canvas id="mana-canvas"></canvas>
 
   <div class="hud-container">
-    <!-- Top Anime HUD Header -->
+    <!-- Top Anime HUD Header (Compact for all screen resolutions) -->
     <header class="hud-header">
       <div class="hud-top-line">
-        <span class="hud-tag">AETHER-NAV // SYS.v2.4</span>
+        <span class="hud-tag">AETHER-NAV // SYS.v3.0</span>
         <span class="hud-status-badge" id="hud-status-badge">
           <span class="badge-dot"></span>
           <span id="lock-state-text">SEEKING GPS...</span>
@@ -25,47 +25,46 @@
       </div>
       <h1 class="hud-title">GEO-LOCK COMPASS</h1>
       
-      <!-- Quick Destination Switcher (College Ground, Apartment 1, Apartment 2) -->
+      <!-- Compact Horizontal Destination Switcher -->
       <div class="dest-switcher-box">
-        <span class="switcher-tag">LOCKED TARGET LOCATION:</span>
         <div class="dest-pill-group">
-          <button class="dest-pill" data-dest="college_ground" id="dest-college">
+          <button class="dest-pill" data-dest="college_ground" id="dest-college" title="College Ground (22.576607, 88.427406)">
             <span class="dest-icon">🎓</span>
             <span class="dest-meta">
-              <strong>College Ground</strong>
-              <small>22.576607, 88.427406</small>
+              <strong>College</strong>
+              <small>Ground</small>
             </span>
           </button>
 
-          <button class="dest-pill" data-dest="apt_1" id="dest-apt1">
+          <button class="dest-pill" data-dest="apt_1" id="dest-apt1" title="Apartment 1 (22.593239, 88.431552)">
             <span class="dest-icon">🏢</span>
             <span class="dest-meta">
-              <strong>Apartment 1</strong>
-              <small>22.593239, 88.431552</small>
+              <strong>Apt 1</strong>
+              <small>North</small>
             </span>
           </button>
 
-          <button class="dest-pill active" data-dest="apt_2" id="dest-apt2">
+          <button class="dest-pill active" data-dest="apt_2" id="dest-apt2" title="Apartment 2 (22.5927222, 88.4312336)">
             <span class="dest-icon">🏠</span>
             <span class="dest-meta">
-              <strong>Apartment 2</strong>
-              <small>22.592722, 88.431234</small>
+              <strong>Apt 2</strong>
+              <small>Current</small>
             </span>
           </button>
         </div>
       </div>
 
       <div class="target-chip">
-        <span class="chip-label">ACTIVE TARGET:</span>
+        <span class="chip-label">TARGET:</span>
         <span class="chip-coords" id="target-coords-text">Apartment 2 (22.592722° N, 88.431234° E)</span>
         <button id="btn-edit-target" class="btn-hud-tiny" title="Configure target coordinates">CUSTOM</button>
       </div>
     </header>
 
-    <!-- Center Stage: Anime Magical Circle Compass -->
+    <!-- Center Stage: Anime Compass & Hold-to-Fill Sphere Transformation -->
     <main class="compass-viewport">
       <div class="compass-ring-container" id="compass-wrapper">
-        <!-- Lock-on Reticle (Glows when within 15m) -->
+        <!-- Lock-on Reticle Brackets (Converge when inside 10m) -->
         <div class="lock-reticle" id="lock-reticle">
           <div class="reticle-bracket top-left"></div>
           <div class="reticle-bracket top-right"></div>
@@ -74,7 +73,7 @@
           <div class="reticle-pulse-circle"></div>
         </div>
 
-        <!-- SVG Anime Compass -->
+        <!-- 1. The Main Anime Compass SVG -->
         <svg class="anime-compass-svg" viewBox="0 0 400 400" id="compass-svg">
           <defs>
             <!-- Cyan Glow Filter -->
@@ -112,26 +111,6 @@
               <stop offset="70%" stop-color="#7928ca" />
               <stop offset="100%" stop-color="#2a0845" />
             </linearGradient>
-
-            <!-- 3D Anime Sphere Radiant Gradients for 15s Hold Fill -->
-            <radialGradient id="sphere-core-grad" cx="35%" cy="30%" r="70%">
-              <stop offset="0%" stop-color="#ffffff" />
-              <stop offset="20%" stop-color="#7bf0ff" />
-              <stop offset="55%" stop-color="#00c8ff" />
-              <stop offset="85%" stop-color="#0044ff" />
-              <stop offset="100%" stop-color="#060d24" />
-            </radialGradient>
-            <radialGradient id="sphere-completed-grad" cx="35%" cy="30%" r="70%">
-              <stop offset="0%" stop-color="#ffffff" />
-              <stop offset="25%" stop-color="#fff0a8" />
-              <stop offset="55%" stop-color="#ffd200" />
-              <stop offset="85%" stop-color="#ff7700" />
-              <stop offset="100%" stop-color="#3d1502" />
-            </radialGradient>
-            <!-- Vertical Fill Clip Path for Sphere -->
-            <clipPath id="sphere-fill-clip">
-              <rect id="sphere-clip-rect" x="20" y="375" width="360" height="0" />
-            </clipPath>
           </defs>
 
           <!-- Outer Magical Circle & Rune Ring -->
@@ -140,7 +119,6 @@
           <circle cx="200" cy="200" r="176" fill="url(#dial-bg)" stroke="#1a3258" stroke-width="3" />
 
           <!-- Geometric Magic Inscriptions -->
-          <!-- Hexagram / Astrological Rings -->
           <circle cx="200" cy="200" r="145" fill="none" stroke="#00f2fe" stroke-width="1" stroke-dasharray="2 12" opacity="0.6" />
           <polygon points="200,55 325,272 75,272" fill="none" stroke="#00f2fe" stroke-width="1" opacity="0.22" />
           <polygon points="200,345 325,128 75,128" fill="none" stroke="#00f2fe" stroke-width="1" opacity="0.22" />
@@ -148,8 +126,7 @@
           <circle cx="200" cy="200" r="110" fill="none" stroke="#00f2fe" stroke-width="1.5" opacity="0.5" />
           <circle cx="200" cy="200" r="75" fill="none" stroke="#00f2fe" stroke-width="1" stroke-dasharray="8 6" opacity="0.4" />
 
-          <!-- Degree Ticks -->
-          <!-- 12 major hour ticks -->
+          <!-- 12 Major Hour Degree Ticks -->
           <g stroke="#00f2fe" stroke-width="2" opacity="0.8">
             <line x1="200" y1="26" x2="200" y2="42" stroke-width="3.5" stroke="#ff3366" filter="url(#gold-glow)" />
             <line x1="374" y1="200" x2="358" y2="200" stroke-width="3" />
@@ -170,59 +147,27 @@
           </g>
 
           <!-- Kanji + English Anime Cardinal Markers -->
-          <!-- North: 北 N -->
           <g class="cardinal-marker cardinal-north" filter="url(#gold-glow)">
             <text x="200" y="65" text-anchor="middle" class="cardinal-kanji">北</text>
             <text x="200" y="80" text-anchor="middle" class="cardinal-en">N</text>
           </g>
-          <!-- East: 東 E -->
           <g class="cardinal-marker">
             <text x="338" y="196" text-anchor="middle" class="cardinal-kanji">東</text>
             <text x="338" y="212" text-anchor="middle" class="cardinal-en">E</text>
           </g>
-          <!-- South: 南 S -->
           <g class="cardinal-marker">
             <text x="200" y="325" text-anchor="middle" class="cardinal-kanji">南</text>
             <text x="200" y="340" text-anchor="middle" class="cardinal-en">S</text>
           </g>
-          <!-- West: 西 W -->
           <g class="cardinal-marker">
             <text x="62" y="196" text-anchor="middle" class="cardinal-kanji">西</text>
             <text x="62" y="212" text-anchor="middle" class="cardinal-en">W</text>
           </g>
 
           <!-- ============================================================== -->
-          <!-- 15-SECOND HOLD FILL SPHERE (Active when inside 10m circle) -->
-          <!-- ============================================================== -->
-          <g id="hold-sphere-group" opacity="0">
-            <!-- Liquid filling 3D anime sphere (clipped to rising level) -->
-            <g clip-path="url(#sphere-fill-clip)">
-              <circle id="hold-sphere-circle" cx="200" cy="200" r="174" fill="url(#sphere-core-grad)" filter="url(#cyan-glow)" />
-              <ellipse cx="200" cy="200" rx="155" ry="50" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="0.35" />
-              <ellipse cx="200" cy="200" rx="50" ry="155" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="0.35" />
-              <!-- Liquid level wave line -->
-              <line id="sphere-crest-line" x1="26" y1="375" x2="374" y2="375" stroke="#ffffff" stroke-width="3" filter="url(#cyan-glow)" />
-            </g>
-
-            <!-- Specular 3D Glass Sphere Highlight -->
-            <path d="M 90,95 A 140 140 0 0 1 300,105 A 150 110 0 0 0 90,95 Z" fill="#ffffff" opacity="0.3" pointer-events="none" />
-
-            <!-- Circular 15-Second Hold Progress Ring Arc (Circumference ~1100) -->
-            <circle cx="200" cy="200" r="175" fill="none" stroke="#00f2fe" stroke-width="7" stroke-linecap="round" stroke-dasharray="1100" stroke-dashoffset="1100" id="sphere-ring-arc" filter="url(#cyan-glow)" />
-
-            <!-- Center Hold Percentage & Timer inside sphere -->
-            <g id="sphere-center-hud" opacity="0.95">
-              <text x="200" y="192" text-anchor="middle" class="sphere-percent-text" id="sphere-percent-text">0%</text>
-              <text x="200" y="216" text-anchor="middle" class="sphere-timer-text" id="sphere-timer-text">HOLD: 0.0s / 15s</text>
-            </g>
-          </g>
-          <!-- ============================================================== -->
-
-          <!-- ============================================================== -->
-          <!-- ANIME NEEDLE: Centered exactly at (0, 0) and translated to 200, 200 -->
+          <!-- ANIME NEEDLE: Centered at (0, 0) and translated to (200, 200) -->
           <!-- ============================================================== -->
           <g id="needle-assembly" transform="translate(200, 200) rotate(0)">
-            <!-- Target Seeking Glowing Blade (Points to Target Location!) -->
             <!-- Radiant Outer Aura -->
             <path d="M 0,-152 L 20,-30 L 12,0 L -12,0 L -20,-30 Z" fill="#00f2fe" opacity="0.35" filter="url(#cyan-glow)" />
 
@@ -276,6 +221,57 @@
           <path d="M 80,120 A 140 140 0 0 1 320,120 A 138 125 0 0 0 80,120 Z" fill="#ffffff" opacity="0.08" pointer-events="none" />
         </svg>
 
+        <!-- 2. THE 15-SECOND HOLD-TO-FILL SPHERE OVERLAY (Transforms the Compass!) -->
+        <div class="sphere-transform-overlay" id="sphere-overlay">
+          <svg class="sphere-svg" viewBox="0 0 300 300" id="sphere-svg">
+            <defs>
+              <radialGradient id="sphere-grad-active" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stop-color="#ffffff" />
+                <stop offset="25%" stop-color="#00f2fe" />
+                <stop offset="70%" stop-color="#0051ff" />
+                <stop offset="100%" stop-color="#060c22" />
+              </radialGradient>
+              <radialGradient id="sphere-grad-solid" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stop-color="#ffffff" />
+                <stop offset="20%" stop-color="#ffeaa7" />
+                <stop offset="60%" stop-color="#ffd200" />
+                <stop offset="85%" stop-color="#ff7700" />
+                <stop offset="100%" stop-color="#2a0d02" />
+              </radialGradient>
+              <!-- Liquid fill clip path -->
+              <clipPath id="sphere-clip">
+                <rect id="sphere-liquid-rect" x="0" y="300" width="300" height="0" />
+              </clipPath>
+            </defs>
+
+            <!-- Base Sphere Shell -->
+            <circle cx="150" cy="150" r="135" fill="rgba(8, 16, 36, 0.9)" stroke="#00f2fe" stroke-width="3" id="sphere-base-shell" />
+
+            <!-- Rising Liquid Mana Fill -->
+            <g clip-path="url(#sphere-clip)">
+              <circle id="sphere-mana-circle" cx="150" cy="150" r="135" fill="url(#sphere-grad-active)" />
+              <line id="sphere-wave-crest" x1="15" y1="300" x2="285" y2="300" stroke="#ffffff" stroke-width="3" />
+            </g>
+
+            <!-- Specular 3D Glass Shine -->
+            <path d="M 60,65 A 110 110 0 0 1 230,75 A 120 90 0 0 0 60,65 Z" fill="#ffffff" opacity="0.35" pointer-events="none" />
+
+            <!-- 15s Circular Outer Progress Ring Arc (Circumference ~ 854.5) -->
+            <circle cx="150" cy="150" r="136" fill="none" stroke="#00f2fe" stroke-width="7" stroke-linecap="round" stroke-dasharray="854.5" stroke-dashoffset="854.5" id="sphere-outer-arc" />
+
+            <!-- Floating Orbital Lattice Rings -->
+            <ellipse cx="150" cy="150" rx="125" ry="42" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="0.45" id="sphere-orbit-ring" />
+            <ellipse cx="150" cy="150" rx="42" ry="125" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="0.35" />
+
+            <!-- Live Center Percentage & Countdown HUD inside the Sphere -->
+            <g id="sphere-hud-labels">
+              <text x="150" y="136" text-anchor="middle" class="sphere-val-pct" id="sphere-val-pct">0%</text>
+              <text x="150" y="162" text-anchor="middle" class="sphere-val-time" id="sphere-val-time">0.0s / 15.0s</text>
+              <text x="150" y="184" text-anchor="middle" class="sphere-val-status" id="sphere-val-status">HOLD IN 10m ZONE</text>
+            </g>
+          </svg>
+        </div>
+
         <!-- Geo-Lock Achieved Banner (Pops up when within 10 meters) -->
         <div class="lock-banner" id="lock-banner">
           <div class="lock-banner-inner">
@@ -289,7 +285,7 @@
       </div>
     </main>
 
-    <!-- Continuous Live Telemetry HUD -->
+    <!-- Continuous Live Telemetry Deck -->
     <section class="telemetry-deck">
       <!-- 15-Second Hold Fill Sphere Progress Card -->
       <div class="hold-sphere-card" id="hold-sphere-card">
@@ -314,7 +310,7 @@
         <div class="hero-header">
           <div class="telemetry-label-row">
             <span class="pulse-indicator" id="pulse-indicator"></span>
-            <span class="telemetry-label">DISTANCE REMAINING TO LOCATION</span>
+            <span class="telemetry-label">DISTANCE REMAINING</span>
           </div>
           <span class="lock-tag" id="lock-tag">TRACKING</span>
         </div>
@@ -363,23 +359,23 @@
         <div class="diag-card">
           <span class="diag-title">CURRENT POSITION</span>
           <div class="coords-mini" id="val-current-coords">
-            22.576820° N<br>88.427406° E
+            Acquiring satellites...<br>Please enable GPS
           </div>
-          <span class="diag-footer">GPS FIX: <strong id="val-gps-acc">±4.5m</strong></span>
+          <span class="diag-footer">GPS FIX: <strong id="val-gps-acc">--</strong></span>
         </div>
 
-        <!-- Card 4: Precision Offsets (North / East deltas in meters) -->
+        <!-- Card 4: Precision Offsets -->
         <div class="diag-card">
           <span class="diag-title">POSITION DELTA</span>
           <div class="delta-rows">
             <div class="delta-line">
-              <span>Δ NORTH:</span> <strong id="val-delta-n">+23.7 m</strong>
+              <span>Δ NORTH:</span> <strong id="val-delta-n">--</strong>
             </div>
             <div class="delta-line">
-              <span>Δ EAST:</span> <strong id="val-delta-e">+0.0 m</strong>
+              <span>Δ EAST:</span> <strong id="val-delta-e">--</strong>
             </div>
           </div>
-          <span class="diag-footer">STATUS: <strong id="val-vector-status">STABLE</strong></span>
+          <span class="diag-footer">STATUS: <strong id="val-vector-status">STANDBY</strong></span>
         </div>
       </div>
     </section>
@@ -391,11 +387,15 @@
       </button>
 
       <button id="btn-enable-sensors" class="btn-hud">
-        📱 COMPASS SENSOR
+        📱 SENSORS
       </button>
 
       <button id="btn-refresh-gps" class="btn-hud">
         📍 GPS RE-LOCK
+      </button>
+
+      <button id="btn-test-hold" class="btn-hud" title="Simulate being inside 10m to test the 15-second sphere fill">
+        ⚡ TEST HOLD
       </button>
     </footer>
 
@@ -431,6 +431,6 @@
     </div>
   </div>
 
-  <script src="compass.js"></script>
+  <script src="compass.js?v=3.0"></script>
 </body>
 </html>

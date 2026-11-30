@@ -1,6 +1,6 @@
 /**
- * AetherLock // Anime Geo-Lock Compass Telemetry Engine
- * 100% Real Device GPS & Compass Orientation with Destination Switcher
+ * AetherLock // Anime Geo-Lock Compass Telemetry Engine (v3.0)
+ * Real Device GPS & Compass Orientation with Destination Switcher
  * Feature: 10m Error Margin & 15-Second Hold Fill Sphere Transformation
  * Supported Destinations:
  *  - College Ground: 22.576607, 88.427406
@@ -41,7 +41,7 @@ const state = {
   targetName: 'Apartment 2',
   targetLat: 22.5927222,
   targetLng: 88.4312336,
-  errorMarginMeters: 10.0, // Updated to 10 meters geo-lock threshold
+  errorMarginMeters: 10.0, // 10.0 meters geo-lock threshold
 
   // Real Hardware GPS State
   hasGpsFix: false,
@@ -53,10 +53,11 @@ const state = {
   hasOrientation: false,
   heading: 0.0,
 
-  // 15-Second Hold Fill Sphere Mechanics
-  holdRequiredSeconds: 15.0, // 15 seconds inside 10m to fill sphere
+  // 15-Second Hold Fill Sphere State
+  holdRequiredSeconds: 15.0, // 15 seconds required inside 10m
   holdSeconds: 0.0,
   isSphereComplete: false,
+  isSimulatingHold: false,   // Can be toggled with TEST HOLD button
   lastFrameTimestamp: null,
 
   // Live Navigation Metrics
@@ -84,68 +85,34 @@ const physics = {
 };
 
 // ============================================================================
-// DOM Elements Cache
+// Safe DOM Elements Cache
 // ============================================================================
-const elements = {
-  targetCoordsText: document.getElementById('target-coords-text'),
-  hudStatusBadge: document.getElementById('hud-status-badge'),
-  lockStateText: document.getElementById('lock-state-text'),
-  compassWrapper: document.getElementById('compass-wrapper'),
-  needleAssembly: document.getElementById('needle-assembly'),
-  heroCard: document.getElementById('hero-card'),
-  lockTag: document.getElementById('lock-tag'),
-  valDistanceBig: document.getElementById('val-distance-big'),
-  valDistanceUnit: document.getElementById('val-distance-unit'),
-  marginDeltaText: document.getElementById('margin-delta-text'),
-  marginBarFill: document.getElementById('margin-bar-fill'),
-  valBearing: document.getElementById('val-bearing'),
-  valBearingCardinal: document.getElementById('val-bearing-cardinal'),
-  valHeading: document.getElementById('val-heading'),
-  valMarginRemaining: document.getElementById('val-margin-remaining'),
-  valMarginStatus: document.getElementById('val-margin-status'),
-  valCurrentCoords: document.getElementById('val-current-coords'),
-  valGpsAcc: document.getElementById('val-gps-acc'),
-  valDeltaN: document.getElementById('val-delta-n'),
-  valDeltaE: document.getElementById('val-delta-e'),
-  valVectorStatus: document.getElementById('val-vector-status'),
-  btnSoundToggle: document.getElementById('btn-sound-toggle'),
-  soundIcon: document.getElementById('sound-icon'),
-  btnEnableSensors: document.getElementById('btn-enable-sensors'),
-  btnRefreshGps: document.getElementById('btn-refresh-gps'),
+let el = {};
 
-  // 15-Second Hold Fill Sphere Elements
-  holdSphereGroup: document.getElementById('hold-sphere-group'),
-  holdSphereCircle: document.getElementById('hold-sphere-circle'),
-  sphereClipRect: document.getElementById('sphere-clip-rect'),
-  sphereCrestLine: document.getElementById('sphere-crest-line'),
-  sphereRingArc: document.getElementById('sphere-ring-arc'),
-  spherePercentText: document.getElementById('sphere-percent-text'),
-  sphereTimerText: document.getElementById('sphere-timer-text'),
-  holdSphereCard: document.getElementById('hold-sphere-card'),
-  holdIcon: document.getElementById('hold-icon'),
-  holdBadge: document.getElementById('hold-badge'),
-  holdBarFill: document.getElementById('hold-bar-fill'),
-  holdHint: document.getElementById('hold-hint'),
-  holdStatusPct: document.getElementById('hold-status-pct'),
-  bannerLockHeading: document.getElementById('banner-lock-heading'),
-  bannerLockSub: document.getElementById('banner-lock-sub'),
+function cacheElements() {
+  const ids = [
+    'target-coords-text', 'hud-status-badge', 'lock-state-text', 'compass-wrapper',
+    'needle-assembly', 'hero-card', 'lock-tag', 'val-distance-big', 'val-distance-unit',
+    'margin-delta-text', 'margin-bar-fill', 'val-bearing', 'val-bearing-cardinal',
+    'val-heading', 'val-margin-remaining', 'val-margin-status', 'val-current-coords',
+    'val-gps-acc', 'val-delta-n', 'val-delta-e', 'val-vector-status', 'btn-sound-toggle',
+    'sound-icon', 'btn-enable-sensors', 'btn-refresh-gps', 'btn-test-hold',
+    'dest-college', 'dest-apt1', 'dest-apt2', 'btn-edit-target', 'modal-target',
+    'btn-modal-close', 'btn-target-cancel', 'btn-target-save', 'input-target-lat',
+    'input-target-lng', 'input-margin', 'input-margin-val',
+    // Sphere transformation elements
+    'sphere-overlay', 'sphere-svg', 'sphere-mana-circle', 'sphere-liquid-rect',
+    'sphere-wave-crest', 'sphere-outer-arc', 'sphere-val-pct', 'sphere-val-time',
+    'sphere-val-status', 'hold-sphere-card', 'hold-icon', 'hold-badge', 'hold-bar-fill',
+    'hold-hint', 'hold-status-pct', 'banner-lock-heading', 'banner-lock-sub'
+  ];
 
-  // Destination pills
-  destCollege: document.getElementById('dest-college'),
-  destApt1: document.getElementById('dest-apt1'),
-  destApt2: document.getElementById('dest-apt2'),
-
-  // Custom Modal
-  btnEditTarget: document.getElementById('btn-edit-target'),
-  modalTarget: document.getElementById('modal-target'),
-  btnModalClose: document.getElementById('btn-modal-close'),
-  btnTargetCancel: document.getElementById('btn-target-cancel'),
-  btnTargetSave: document.getElementById('btn-target-save'),
-  inputTargetLat: document.getElementById('input-target-lat'),
-  inputTargetLng: document.getElementById('input-target-lng'),
-  inputMargin: document.getElementById('input-margin'),
-  inputMarginVal: document.getElementById('input-margin-val')
-};
+  ids.forEach(id => {
+    // Convert hyphenated id to camelCase for el map
+    const camel = id.replace(/-([a-z])/g, g => g[1].toUpperCase());
+    el[camel] = document.getElementById(id);
+  });
+}
 
 // ============================================================================
 // Geodesy Mathematics
@@ -252,7 +219,7 @@ class AnimeAudioEngine {
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(n.freq, this.ctx.currentTime + n.time);
 
-        gain.gain.setValueAtTime(0.2, this.ctx.currentTime + n.time);
+        gain.gain.setValueAtTime(0.22, this.ctx.currentTime + n.time);
         gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + n.time + n.dur);
 
         osc.connect(gain);
@@ -294,6 +261,7 @@ const audio = new AnimeAudioEngine();
 // ============================================================================
 class ManaCanvas {
   constructor(canvas) {
+    if (!canvas || !canvas.getContext) return;
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.particles = [];
@@ -302,8 +270,8 @@ class ManaCanvas {
 
     for (let i = 0; i < 45; i++) {
       this.particles.push({
-        x: Math.random() * this.canvas.width,
-        y: Math.random() * this.canvas.height,
+        x: Math.random() * (this.canvas.width || 400),
+        y: Math.random() * (this.canvas.height || 600),
         r: Math.random() * 1.8 + 0.5,
         alpha: Math.random() * 0.8 + 0.2,
         speed: Math.random() * 0.4 + 0.1,
@@ -313,11 +281,13 @@ class ManaCanvas {
   }
 
   resize() {
+    if (!this.canvas) return;
     this.canvas.width = window.innerWidth;
     this.canvas.height = window.innerHeight;
   }
 
   render() {
+    if (!this.ctx) return;
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
     for (let p of this.particles) {
@@ -337,7 +307,7 @@ class ManaCanvas {
   }
 }
 
-const mana = new ManaCanvas(document.getElementById('mana-canvas'));
+let mana = null;
 
 // ============================================================================
 // Destination Switching Logic
@@ -354,10 +324,10 @@ function selectDestination(destKey) {
   // Reset sphere hold state when switching targets
   state.holdSeconds = 0.0;
   state.isSphereComplete = false;
-  elements.compassWrapper.classList.remove('sphere-complete');
-  elements.holdSphereCircle.setAttribute('fill', 'url(#sphere-core-grad)');
-  elements.bannerLockHeading.textContent = "TARGET GEO-LOCKED!";
-  elements.bannerLockSub.textContent = "WITHIN 10-METER MARGIN";
+  if (el.compassWrapper) el.compassWrapper.classList.remove('sphere-complete', 'charging-sphere');
+  if (el.sphereManaCircle) el.sphereManaCircle.setAttribute('fill', 'url(#sphere-grad-active)');
+  if (el.bannerLockHeading) el.bannerLockHeading.textContent = "TARGET GEO-LOCKED!";
+  if (el.bannerLockSub) el.bannerLockSub.textContent = "WITHIN 10-METER MARGIN";
 
   // Update active pill UI
   document.querySelectorAll('.dest-pill').forEach(pill => {
@@ -369,7 +339,9 @@ function selectDestination(destKey) {
   });
 
   // Update header text
-  elements.targetCoordsText.textContent = `${dest.name} (${dest.lat.toFixed(6)}° N, ${dest.lng.toFixed(6)}° E)`;
+  if (el.targetCoordsText) {
+    el.targetCoordsText.textContent = `${dest.name} (${dest.lat.toFixed(6)}° N, ${dest.lng.toFixed(6)}° E)`;
+  }
 
   // Recalculate
   audio.init();
@@ -383,17 +355,17 @@ function selectDestination(destKey) {
 function updateTelemetry() {
   // If GPS is not acquired yet, show searching state
   if (!state.hasGpsFix || state.currentLat === null) {
-    elements.valDistanceBig.textContent = "WAITING";
-    elements.valDistanceUnit.textContent = "FOR GPS";
-    elements.marginDeltaText.textContent = "Acquiring real device satellite fix...";
-    elements.valMarginRemaining.textContent = "--";
-    elements.valMarginStatus.textContent = "NO FIX";
-    elements.valBearing.textContent = "--°";
-    elements.valBearingCardinal.textContent = "--";
-    elements.valCurrentCoords.innerHTML = "Acquiring satellites...<br>Please enable GPS";
-    elements.valDeltaN.textContent = "--";
-    elements.valDeltaE.textContent = "--";
-    elements.valVectorStatus.textContent = "ACQUIRING";
+    if (el.valDistanceBig) el.valDistanceBig.textContent = "WAITING";
+    if (el.valDistanceUnit) el.valDistanceUnit.textContent = "FOR GPS";
+    if (el.marginDeltaText) el.marginDeltaText.textContent = "Acquiring real device satellite fix...";
+    if (el.valMarginRemaining) el.valMarginRemaining.textContent = "--";
+    if (el.valMarginStatus) el.valMarginStatus.textContent = "NO FIX";
+    if (el.valBearing) el.valBearing.textContent = "--°";
+    if (el.valBearingCardinal) el.valBearingCardinal.textContent = "--";
+    if (el.valCurrentCoords) el.valCurrentCoords.innerHTML = "Acquiring satellites...<br>Please enable GPS";
+    if (el.valDeltaN) el.valDeltaN.textContent = "--";
+    if (el.valDeltaE) el.valDeltaE.textContent = "--";
+    if (el.valVectorStatus) el.valVectorStatus.textContent = "ACQUIRING";
     return;
   }
 
@@ -416,7 +388,7 @@ function updateTelemetry() {
   state.deltaNorth = (state.targetLat - state.currentLat) * 111320;
   state.deltaEast = (state.targetLng - state.currentLng) * 111320 * Math.cos(state.currentLat * Math.PI / 180);
 
-  // 5. Geo-Lock Error Margin Check (<= 10m)
+  // 5. Geo-Lock Error Margin Check (<= 10.0m)
   state.isArrived = state.distanceToTarget <= state.errorMarginMeters;
 
   // 6. Handle Geo-Lock transitions
@@ -435,19 +407,19 @@ function onGeoLockAcquired() {
   audio.init();
   audio.playLockTone();
 
-  elements.compassWrapper.classList.add('locked');
-  elements.heroCard.classList.add('in-range');
-  elements.hudStatusBadge.classList.add('locked');
-  elements.lockStateText.textContent = `LOCKED [10m] // ${state.targetName}`;
-  elements.lockTag.textContent = "GEO-LOCKED";
+  if (el.compassWrapper) el.compassWrapper.classList.add('locked');
+  if (el.heroCard) el.heroCard.classList.add('in-range');
+  if (el.hudStatusBadge) el.hudStatusBadge.classList.add('locked');
+  if (el.lockStateText) el.lockStateText.textContent = `LOCKED [10m] // ${state.targetName}`;
+  if (el.lockTag) el.lockTag.textContent = "GEO-LOCKED";
 }
 
 function onGeoLockLost() {
-  elements.compassWrapper.classList.remove('locked');
-  elements.heroCard.classList.remove('in-range');
-  elements.hudStatusBadge.classList.remove('locked');
-  elements.lockStateText.textContent = `TRACKING // ${state.targetName}`;
-  elements.lockTag.textContent = "TRACKING";
+  if (el.compassWrapper) el.compassWrapper.classList.remove('locked');
+  if (el.heroCard) el.heroCard.classList.remove('in-range');
+  if (el.hudStatusBadge) el.hudStatusBadge.classList.remove('locked');
+  if (el.lockStateText) el.lockStateText.textContent = `TRACKING // ${state.targetName}`;
+  if (el.lockTag) el.lockTag.textContent = "TRACKING";
 }
 
 function renderDashboard() {
@@ -456,46 +428,51 @@ function renderDashboard() {
   const deltaFromMargin = dist - margin;
 
   // Big Distance Remaining Readout
-  if (dist < 1000) {
-    elements.valDistanceBig.textContent = dist.toFixed(1);
-    elements.valDistanceUnit.textContent = "METERS";
-  } else {
-    elements.valDistanceBig.textContent = (dist / 1000).toFixed(2);
-    elements.valDistanceUnit.textContent = "KILOMETERS";
+  if (el.valDistanceBig) {
+    if (dist < 1000) {
+      el.valDistanceBig.textContent = dist.toFixed(1);
+      if (el.valDistanceUnit) el.valDistanceUnit.textContent = "METERS";
+    } else {
+      el.valDistanceBig.textContent = (dist / 1000).toFixed(2);
+      if (el.valDistanceUnit) el.valDistanceUnit.textContent = "KILOMETERS";
+    }
   }
 
   // Margin delta readout (distance remaining to enter the 10m error margin)
   if (state.isArrived) {
-    elements.marginDeltaText.textContent = `LOCKED: ${Math.abs(deltaFromMargin).toFixed(1)}m deep inside 10m margin`;
-    elements.valMarginRemaining.textContent = `-${Math.abs(deltaFromMargin).toFixed(1)}`;
-    elements.valMarginStatus.textContent = "INSIDE 10m ZONE";
+    const insideDepth = (margin - dist).toFixed(1);
+    if (el.marginDeltaText) el.marginDeltaText.textContent = `LOCKED: ${insideDepth}m deep inside margin`;
+    if (el.valMarginRemaining) el.valMarginRemaining.textContent = `-${insideDepth}`;
+    if (el.valMarginStatus) el.valMarginStatus.textContent = "INSIDE 10m ZONE";
   } else {
-    elements.marginDeltaText.textContent = `${deltaFromMargin.toFixed(1)}m outside 10m margin`;
-    elements.valMarginRemaining.textContent = `+${deltaFromMargin.toFixed(1)}`;
-    elements.valMarginStatus.textContent = "APPROACHING";
+    if (el.marginDeltaText) el.marginDeltaText.textContent = `${deltaFromMargin.toFixed(1)}m outside 10m margin`;
+    if (el.valMarginRemaining) el.valMarginRemaining.textContent = `+${deltaFromMargin.toFixed(1)}`;
+    if (el.valMarginStatus) el.valMarginStatus.textContent = "APPROACHING";
   }
 
   // Margin Progress Bar Fill
-  const proximityRatio = Math.max(0, Math.min(1, 1 - (dist / (margin * 4))));
-  elements.marginBarFill.style.width = `${(proximityRatio * 100).toFixed(1)}%`;
+  const proximityRatio = Math.max(0, Math.min(1, 1 - (dist / (margin * 3.5))));
+  if (el.marginBarFill) el.marginBarFill.style.width = `${(proximityRatio * 100).toFixed(1)}%`;
 
   // Bearing & Facing
-  elements.valBearing.textContent = `${Math.round(state.bearingToTarget)}°`;
-  elements.valBearingCardinal.textContent = getCardinalDirection(state.bearingToTarget);
-  elements.valHeading.textContent = `${Math.round(state.heading).toString().padStart(3, '0')}° (${getCardinalDirection(state.heading)})`;
+  if (el.valBearing) el.valBearing.textContent = `${Math.round(state.bearingToTarget)}°`;
+  if (el.valBearingCardinal) el.valBearingCardinal.textContent = getCardinalDirection(state.bearingToTarget);
+  if (el.valHeading) el.valHeading.textContent = `${Math.round(state.heading).toString().padStart(3, '0')}° (${getCardinalDirection(state.heading)})`;
 
   // Coordinates
-  elements.valCurrentCoords.innerHTML = `${state.currentLat.toFixed(6)}° N<br>${state.currentLng.toFixed(6)}° E`;
+  if (el.valCurrentCoords && state.currentLat !== null) {
+    el.valCurrentCoords.innerHTML = `${state.currentLat.toFixed(6)}° N<br>${state.currentLng.toFixed(6)}° E`;
+  }
 
   // Delta offsets
   const signN = state.deltaNorth >= 0 ? '+' : '';
   const signE = state.deltaEast >= 0 ? '+' : '';
-  elements.valDeltaN.textContent = `${signN}${state.deltaNorth.toFixed(1)} m`;
-  elements.valDeltaE.textContent = `${signE}${state.deltaEast.toFixed(1)} m`;
+  if (el.valDeltaN) el.valDeltaN.textContent = `${signN}${state.deltaNorth.toFixed(1)} m`;
+  if (el.valDeltaE) el.valDeltaE.textContent = `${signE}${state.deltaEast.toFixed(1)} m`;
 
   // GPS Accuracy
-  elements.valGpsAcc.textContent = `±${state.gpsAccuracy ? state.gpsAccuracy.toFixed(1) : 0}m`;
-  elements.valVectorStatus.textContent = "LIVE GPS";
+  if (el.valGpsAcc) el.valGpsAcc.textContent = `±${state.gpsAccuracy ? state.gpsAccuracy.toFixed(1) : 0}m`;
+  if (el.valVectorStatus) el.valVectorStatus.textContent = "LIVE GPS";
 }
 
 // ============================================================================
@@ -508,9 +485,11 @@ function animationFrame(time) {
 
   // --------------------------------------------------------------------------
   // 15-SECOND HOLD FILL SPHERE MECHANICS
+  // Active when: Real GPS <= 10m OR user clicked TEST HOLD
   // --------------------------------------------------------------------------
-  if (state.isArrived) {
-    // Inside the 10m circle: Accumulate hold time
+  const isInsideHoldZone = state.isArrived || state.isSimulatingHold;
+
+  if (isInsideHoldZone) {
     if (!state.isSphereComplete) {
       state.holdSeconds = Math.min(state.holdRequiredSeconds, state.holdSeconds + dt);
       if (state.holdSeconds >= state.holdRequiredSeconds) {
@@ -519,70 +498,93 @@ function animationFrame(time) {
         audio.playSphereFanfare();
 
         // Solidify sphere to celestial gold!
-        elements.holdSphereCircle.setAttribute('fill', 'url(#sphere-completed-grad)');
-        elements.compassWrapper.classList.add('sphere-complete');
-        elements.bannerLockHeading.textContent = "✨ 100% SPHERE ANCHORED!";
-        elements.bannerLockSub.textContent = "LOCATION SECURED (15s COMPLETED)";
+        if (el.sphereManaCircle) el.sphereManaCircle.setAttribute('fill', 'url(#sphere-grad-solid)');
+        if (el.compassWrapper) el.compassWrapper.classList.add('sphere-complete');
+        if (el.bannerLockHeading) el.bannerLockHeading.textContent = "✨ 100% SPHERE ANCHORED!";
+        if (el.bannerLockSub) el.bannerLockSub.textContent = "LOCATION SECURED (15s COMPLETED)";
       }
     }
   } else {
-    // Outside the 10m circle: Decay hold fill if incomplete
+    // Outside 10m: smoothly decay if not complete
     if (!state.isSphereComplete) {
-      state.holdSeconds = Math.max(0, state.holdSeconds - dt * 1.5);
+      state.holdSeconds = Math.max(0, state.holdSeconds - dt * 2.0);
     }
   }
 
   // Progress 0.0 to 1.0
   const p = Math.min(1.0, state.holdSeconds / state.holdRequiredSeconds);
 
-  // Update SVG Hold Fill Sphere
-  if (p > 0 || state.isArrived) {
-    elements.holdSphereGroup.setAttribute('opacity', Math.max(0.18, p).toFixed(2));
-    elements.holdSphereCard.classList.add('charging');
-  } else {
-    elements.holdSphereGroup.setAttribute('opacity', '0');
-    elements.holdSphereCard.classList.remove('charging');
+  // Toggle classes on the compass container
+  if (el.compassWrapper) {
+    if (p > 0 || isInsideHoldZone) {
+      el.compassWrapper.classList.add('charging-sphere');
+    } else {
+      el.compassWrapper.classList.remove('charging-sphere');
+    }
   }
 
-  // Liquid level rising from y = 375 down to y = 25 (height span = 350)
-  const fullHeight = 350;
-  const currentH = fullHeight * p;
-  const currentY = 375 - currentH;
+  // Liquid level rising from y = 300 down to y = 0
+  if (el.sphereLiquidRect) {
+    const liquidH = 300 * p;
+    const liquidY = 300 - liquidH;
+    el.sphereLiquidRect.setAttribute('y', liquidY.toFixed(1));
+    el.sphereLiquidRect.setAttribute('height', liquidH.toFixed(1));
+    if (el.sphereWaveCrest) {
+      el.sphereWaveCrest.setAttribute('y1', liquidY.toFixed(1));
+      el.sphereWaveCrest.setAttribute('y2', liquidY.toFixed(1));
+    }
+  }
 
-  elements.sphereClipRect.setAttribute('y', currentY.toFixed(1));
-  elements.sphereClipRect.setAttribute('height', currentH.toFixed(1));
-  elements.sphereCrestLine.setAttribute('y1', currentY.toFixed(1));
-  elements.sphereCrestLine.setAttribute('y2', currentY.toFixed(1));
-
-  // Circular progress ring stroke-dashoffset (circumference = 1100)
-  elements.sphereRingArc.setAttribute('stroke-dashoffset', (1100 * (1 - p)).toFixed(1));
+  // Circular outer arc stroke-dashoffset (circumference = 854.5)
+  if (el.sphereOuterArc) {
+    el.sphereOuterArc.setAttribute('stroke-dashoffset', (854.5 * (1 - p)).toFixed(1));
+  }
 
   // Center sphere text
-  elements.spherePercentText.textContent = `${Math.round(p * 100)}%`;
-  elements.sphereTimerText.textContent = state.isSphereComplete
-    ? "SPHERE ANCHORED"
-    : `HOLD: ${state.holdSeconds.toFixed(1)}s / 15s`;
-
-  // Telemetry hold card updates
-  elements.holdBadge.textContent = `${state.holdSeconds.toFixed(1)}s / 15.0s`;
-  elements.holdBarFill.style.width = `${(p * 100).toFixed(1)}%`;
-  elements.holdStatusPct.textContent = `${Math.round(p * 100)}%`;
-
-  if (state.isSphereComplete) {
-    elements.holdSphereCard.classList.remove('charging');
-    elements.holdSphereCard.classList.add('complete');
-    elements.holdIcon.textContent = "✨";
-    elements.holdHint.textContent = "100% FILLED! Aether Sphere fully anchored and locked!";
-  } else if (state.isArrived) {
-    elements.holdIcon.textContent = "⚡";
-    elements.holdHint.textContent = `HOLD POSITION: ${(15.0 - state.holdSeconds).toFixed(1)}s remaining to solidify sphere`;
-  } else {
-    elements.holdIcon.textContent = "⏳";
-    elements.holdHint.textContent = "Walk within 10m circle to begin 15s sphere fill";
+  if (el.sphereValPct) el.sphereValPct.textContent = `${Math.round(p * 100)}%`;
+  if (el.sphereValTime) {
+    el.sphereValTime.textContent = state.isSphereComplete
+      ? "15.0s / 15.0s"
+      : `${state.holdSeconds.toFixed(1)}s / 15.0s`;
+  }
+  if (el.sphereValStatus) {
+    if (state.isSphereComplete) {
+      el.sphereValStatus.textContent = "✨ ANCHORED ✨";
+    } else if (isInsideHoldZone) {
+      el.sphereValStatus.textContent = "CHARGING SPHERE";
+    } else {
+      el.sphereValStatus.textContent = "HOLD IN 10m ZONE";
+    }
   }
 
-  // Smooth needle opacity blending into solid sphere
-  elements.needleAssembly.setAttribute('opacity', (1 - p * 0.72).toFixed(2));
+  // Telemetry hold card updates
+  if (el.holdBadge) el.holdBadge.textContent = `${state.holdSeconds.toFixed(1)}s / 15.0s`;
+  if (el.holdBarFill) el.holdBarFill.style.width = `${(p * 100).toFixed(1)}%`;
+  if (el.holdStatusPct) el.holdStatusPct.textContent = `${Math.round(p * 100)}%`;
+
+  if (el.holdSphereCard) {
+    if (state.isSphereComplete) {
+      el.holdSphereCard.classList.remove('charging');
+      el.holdSphereCard.classList.add('complete');
+      if (el.holdIcon) el.holdIcon.textContent = "✨";
+      if (el.holdHint) el.holdHint.textContent = "100% FILLED! Aether Sphere fully anchored and locked!";
+    } else if (isInsideHoldZone) {
+      el.holdSphereCard.classList.add('charging');
+      el.holdSphereCard.classList.remove('complete');
+      if (el.holdIcon) el.holdIcon.textContent = "⚡";
+      const rem = Math.max(0, 15.0 - state.holdSeconds).toFixed(1);
+      if (el.holdHint) el.holdHint.textContent = `HOLD POSITION: ${rem}s remaining to solidify sphere`;
+    } else {
+      el.holdSphereCard.classList.remove('charging', 'complete');
+      if (el.holdIcon) el.holdIcon.textContent = "⏳";
+      if (el.holdHint) el.holdHint.textContent = "Walk within 10m circle to begin 15s sphere fill";
+    }
+  }
+
+  // Needle fades into the glowing sphere as it fills up
+  if (el.needleAssembly) {
+    el.needleAssembly.setAttribute('opacity', Math.max(0, 1 - p * 1.3).toFixed(2));
+  }
 
   // --------------------------------------------------------------------------
   // Needle Physics & Rotation
@@ -593,8 +595,8 @@ function animationFrame(time) {
     physics.spinSpeed = (physics.spinSpeed + 0.02) % (Math.PI * 2);
     desiredAngle += Math.sin(physics.spinSpeed * 2) * 2;
   } else if (state.isArrived) {
-    physics.spinSpeed = (physics.spinSpeed + 0.05) % (Math.PI * 2);
-    desiredAngle += Math.sin(physics.spinSpeed * 4) * 4;
+    physics.spinSpeed = (physics.spinSpeed + 0.04) % (Math.PI * 2);
+    desiredAngle += Math.sin(physics.spinSpeed * 4) * 3;
   } else if (state.hasGpsFix) {
     desiredAngle += Math.sin(time * 0.003) * 0.5;
   } else {
@@ -607,10 +609,12 @@ function animationFrame(time) {
   physics.angle += physics.velocity;
 
   // Center SVG Needle Transform
-  elements.needleAssembly.setAttribute('transform', `translate(200, 200) rotate(${physics.angle.toFixed(2)})`);
+  if (el.needleAssembly) {
+    el.needleAssembly.setAttribute('transform', `translate(200, 200) rotate(${physics.angle.toFixed(2)})`);
+  }
 
   // Render anime particles
-  mana.render();
+  if (mana) mana.render();
 
   requestAnimationFrame(animationFrame);
 }
@@ -622,21 +626,21 @@ let watchId = null;
 
 function initRealGeolocation() {
   if (!navigator.geolocation) {
-    elements.lockStateText.textContent = "GPS NOT SUPPORTED";
+    if (el.lockStateText) el.lockStateText.textContent = "GPS NOT SUPPORTED";
     alert("Geolocation is not supported by your browser/device.");
     return;
   }
 
-  elements.lockStateText.textContent = "SEEKING GPS FIX...";
+  if (el.lockStateText) el.lockStateText.textContent = "SEEKING GPS FIX...";
 
-  // Immediate fix
+  // 1. Immediate one-shot fix
   navigator.geolocation.getCurrentPosition(
     onGpsSuccess,
     onGpsError,
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
   );
 
-  // Continuous watch
+  // 2. Continuous watch
   if (watchId !== null) {
     navigator.geolocation.clearWatch(watchId);
   }
@@ -658,8 +662,8 @@ function onGpsSuccess(position) {
     state.heading = position.coords.heading;
   }
 
-  if (!state.isArrived) {
-    elements.lockStateText.textContent = `GPS LOCKED (±${Math.round(state.gpsAccuracy)}m)`;
+  if (!state.isArrived && el.lockStateText) {
+    el.lockStateText.textContent = `GPS LOCKED (±${Math.round(state.gpsAccuracy)}m)`;
   }
 
   updateTelemetry();
@@ -667,11 +671,11 @@ function onGpsSuccess(position) {
 
 function onGpsError(error) {
   console.warn("GPS Position Error:", error.code, error.message);
-  if (!state.hasGpsFix) {
+  if (!state.hasGpsFix && el.lockStateText) {
     if (error.code === 1) {
-      elements.lockStateText.textContent = "GPS PERMISSION DENIED";
+      el.lockStateText.textContent = "GPS PERMISSION DENIED";
     } else {
-      elements.lockStateText.textContent = "GPS WEAK SIGNAL";
+      el.lockStateText.textContent = "GPS WEAK SIGNAL";
     }
   }
 }
@@ -728,67 +732,100 @@ function initEventListeners() {
   });
 
   // Sound toggle
-  elements.btnSoundToggle.addEventListener('click', () => {
-    audio.init();
-    state.soundEnabled = !state.soundEnabled;
-    elements.soundIcon.textContent = state.soundEnabled ? '🔊' : '🔇';
-    if (state.soundEnabled) audio.playBlip();
-  });
+  if (el.btnSoundToggle) {
+    el.btnSoundToggle.addEventListener('click', () => {
+      audio.init();
+      state.soundEnabled = !state.soundEnabled;
+      if (el.soundIcon) el.soundIcon.textContent = state.soundEnabled ? '🔊' : '🔇';
+      if (state.soundEnabled) audio.playBlip();
+    });
+  }
 
   // Sensor permission button
-  elements.btnEnableSensors.addEventListener('click', requestSensorPermissions);
+  if (el.btnEnableSensors) el.btnEnableSensors.addEventListener('click', requestSensorPermissions);
 
   // GPS Re-lock button
-  elements.btnRefreshGps.addEventListener('click', () => {
-    audio.init();
-    audio.playBlip();
-    elements.lockStateText.textContent = "REFRESHING GPS...";
-    initRealGeolocation();
-  });
+  if (el.btnRefreshGps) {
+    el.btnRefreshGps.addEventListener('click', () => {
+      audio.init();
+      audio.playBlip();
+      if (el.lockStateText) el.lockStateText.textContent = "REFRESHING GPS...";
+      initRealGeolocation();
+    });
+  }
+
+  // Test Hold Button (Simulate being in 10m zone to test the 15s hold fill sphere)
+  if (el.btnTestHold) {
+    el.btnTestHold.addEventListener('click', () => {
+      audio.init();
+      audio.playBlip();
+      state.isSimulatingHold = !state.isSimulatingHold;
+      if (state.isSimulatingHold) {
+        el.btnTestHold.classList.add('active');
+        if (!state.isSphereComplete) {
+          state.holdSeconds = 0.0;
+        }
+      } else {
+        el.btnTestHold.classList.remove('active');
+        state.isSphereComplete = false;
+        state.holdSeconds = 0.0;
+        if (el.compassWrapper) el.compassWrapper.classList.remove('sphere-complete');
+        if (el.sphereManaCircle) el.sphereManaCircle.setAttribute('fill', 'url(#sphere-grad-active)');
+      }
+    });
+  }
 
   // Custom Target Edit Modal
-  elements.btnEditTarget.addEventListener('click', () => {
-    audio.init();
-    audio.playBlip();
-    elements.inputTargetLat.value = state.targetLat;
-    elements.inputTargetLng.value = state.targetLng;
-    elements.inputMargin.value = state.errorMarginMeters;
-    elements.inputMarginVal.textContent = `${state.errorMarginMeters} m`;
-    elements.modalTarget.style.display = 'flex';
-  });
+  if (el.btnEditTarget) {
+    el.btnEditTarget.addEventListener('click', () => {
+      audio.init();
+      audio.playBlip();
+      if (el.inputTargetLat) el.inputTargetLat.value = state.targetLat;
+      if (el.inputTargetLng) el.inputTargetLng.value = state.targetLng;
+      if (el.inputMargin) el.inputMargin.value = state.errorMarginMeters;
+      if (el.inputMarginVal) el.inputMarginVal.textContent = `${state.errorMarginMeters} m`;
+      if (el.modalTarget) el.modalTarget.style.display = 'flex';
+    });
+  }
 
-  elements.btnModalClose.addEventListener('click', () => elements.modalTarget.style.display = 'none');
-  elements.btnTargetCancel.addEventListener('click', () => elements.modalTarget.style.display = 'none');
+  if (el.btnModalClose) el.btnModalClose.addEventListener('click', () => { if (el.modalTarget) el.modalTarget.style.display = 'none'; });
+  if (el.btnTargetCancel) el.btnTargetCancel.addEventListener('click', () => { if (el.modalTarget) el.modalTarget.style.display = 'none'; });
 
-  elements.inputMargin.addEventListener('input', e => {
-    elements.inputMarginVal.textContent = `${e.target.value} m`;
-  });
+  if (el.inputMargin) {
+    el.inputMargin.addEventListener('input', e => {
+      if (el.inputMarginVal) el.inputMarginVal.textContent = `${e.target.value} m`;
+    });
+  }
 
-  elements.btnTargetSave.addEventListener('click', () => {
-    audio.init();
-    audio.playLockTone();
+  if (el.btnTargetSave) {
+    el.btnTargetSave.addEventListener('click', () => {
+      audio.init();
+      audio.playLockTone();
 
-    const nLat = parseFloat(elements.inputTargetLat.value);
-    const nLng = parseFloat(elements.inputTargetLng.value);
-    const nMargin = parseFloat(elements.inputMargin.value);
+      const nLat = parseFloat(el.inputTargetLat ? el.inputTargetLat.value : NaN);
+      const nLng = parseFloat(el.inputTargetLng ? el.inputTargetLng.value : NaN);
+      const nMargin = parseFloat(el.inputMargin ? el.inputMargin.value : NaN);
 
-    if (isNaN(nLat) || isNaN(nLng)) return;
+      if (isNaN(nLat) || isNaN(nLng)) return;
 
-    state.activeDestId = 'custom';
-    state.targetName = 'Custom Target';
-    state.targetLat = nLat;
-    state.targetLng = nLng;
-    state.errorMarginMeters = nMargin || 10;
-    state.holdSeconds = 0.0;
-    state.isSphereComplete = false;
+      state.activeDestId = 'custom';
+      state.targetName = 'Custom Target';
+      state.targetLat = nLat;
+      state.targetLng = nLng;
+      state.errorMarginMeters = nMargin || 10;
+      state.holdSeconds = 0.0;
+      state.isSphereComplete = false;
 
-    document.querySelectorAll('.dest-pill').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.dest-pill').forEach(p => p.classList.remove('active'));
 
-    elements.targetCoordsText.textContent = `Custom (${state.targetLat.toFixed(6)}° N, ${state.targetLng.toFixed(6)}° E)`;
-    elements.modalTarget.style.display = 'none';
+      if (el.targetCoordsText) {
+        el.targetCoordsText.textContent = `Custom (${state.targetLat.toFixed(6)}° N, ${state.targetLng.toFixed(6)}° E)`;
+      }
+      if (el.modalTarget) el.modalTarget.style.display = 'none';
 
-    updateTelemetry();
-  });
+      updateTelemetry();
+    });
+  }
 
   // Register orientation listeners automatically
   window.addEventListener('deviceorientationabsolute', handleOrientation, true);
@@ -803,6 +840,8 @@ function initEventListeners() {
 // Initialization Entry Point
 // ============================================================================
 function init() {
+  cacheElements();
+  mana = new ManaCanvas(document.getElementById('mana-canvas'));
   initEventListeners();
   initRealGeolocation();
 
