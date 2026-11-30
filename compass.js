@@ -1,31 +1,58 @@
 /**
  * AetherLock // Anime Geo-Lock Compass Telemetry Engine
- * Continuously computes distance remaining, bearing, heading, and geo-lock error margins.
- * Features centered SVG blade transform, anime mana particles, and Web Audio SFX.
+ * 100% Real Device GPS & Compass Orientation with Destination Switcher
+ * Supported Destinations:
+ *  - College Ground: 22.576607, 88.427406
+ *  - Apartment 1:    22.593239, 88.431552
+ *  - Apartment 2:    22.5927222, 88.4312336
  */
+
+// ============================================================================
+// Destination Presets
+// ============================================================================
+const DESTINATIONS = {
+  college_ground: {
+    id: 'college_ground',
+    name: 'College Ground',
+    lat: 22.576607,
+    lng: 88.427406
+  },
+  apt_1: {
+    id: 'apt_1',
+    name: 'Apartment 1',
+    lat: 22.593239,
+    lng: 88.431552
+  },
+  apt_2: {
+    id: 'apt_2',
+    name: 'Apartment 2',
+    lat: 22.5927222,
+    lng: 88.4312336
+  }
+};
 
 // ============================================================================
 // State Configuration
 // ============================================================================
 const state = {
-  // Target location (Updated Destination: 22.5927222, 88.4312336)
+  // Current active destination (defaults to Apartment 2)
+  activeDestId: 'apt_2',
+  targetName: 'Apartment 2',
   targetLat: 22.5927222,
   targetLng: 88.4312336,
   errorMarginMeters: 15.0, // 15 meters geo-lock threshold
 
-  // Current position (starts ~23.8m away for immediate testing)
-  currentLat: 22.592902,
-  currentLng: 88.431360,
-  gpsAccuracy: 3.5,
+  // Real Hardware GPS State
+  hasGpsFix: false,
+  currentLat: null,
+  currentLng: null,
+  gpsAccuracy: null,
 
-  // Device orientation / heading (degrees, 0 = North, 90 = East)
-  heading: 45.0,
+  // Real Device Orientation (0 = North, 90 = East)
+  hasOrientation: false,
+  heading: 0.0,
 
-  // Simulation mode
-  isSimulating: true,
-  stepSizeMeters: 5,
-
-  // Navigation metrics
+  // Live Navigation Metrics
   distanceToTarget: 0,
   bearingToTarget: 0,
   targetScreenAngle: 0,
@@ -34,7 +61,7 @@ const state = {
   isArrived: false,
   previouslyArrived: false,
 
-  // Audio & timing
+  // Sound & FX
   soundEnabled: true,
   lastTickTime: 0
 };
@@ -50,7 +77,7 @@ const physics = {
 };
 
 // ============================================================================
-// DOM Elements
+// DOM Elements Cache
 // ============================================================================
 const elements = {
   targetCoordsText: document.getElementById('target-coords-text'),
@@ -77,14 +104,12 @@ const elements = {
   btnSoundToggle: document.getElementById('btn-sound-toggle'),
   soundIcon: document.getElementById('sound-icon'),
   btnEnableSensors: document.getElementById('btn-enable-sensors'),
-  btnToggleSim: document.getElementById('btn-toggle-sim'),
-  simDrawer: document.getElementById('sim-drawer'),
-  btnCloseSim: document.getElementById('btn-close-sim'),
-  simHeadingSlider: document.getElementById('sim-heading-slider'),
-  simHeadingVal: document.getElementById('sim-heading-val'),
-  dpadStepSizeBtn: document.getElementById('dpad-step-size-btn'),
-  stepSizeLabel: document.getElementById('step-size-label'),
-  // Modal
+  btnRefreshGps: document.getElementById('btn-refresh-gps'),
+  // Destination pills
+  destCollege: document.getElementById('dest-college'),
+  destApt1: document.getElementById('dest-apt1'),
+  destApt2: document.getElementById('dest-apt2'),
+  // Custom Modal
   btnEditTarget: document.getElementById('btn-edit-target'),
   modalTarget: document.getElementById('modal-target'),
   btnModalClose: document.getElementById('btn-modal-close'),
@@ -104,7 +129,7 @@ const elements = {
  * Calculates great-circle distance between two coordinates in meters (Haversine)
  */
 function calculateDistance(lat1, lon1, lat2, lon2) {
-  const R = 6371000; // Earth radius in meters
+  const R = 6371000;
   const dLat = (lat2 - lat1) * Math.PI / 180;
   const dLon = (lon2 - lon1) * Math.PI / 180;
   const phi1 = lat1 * Math.PI / 180;
@@ -142,19 +167,6 @@ function getCardinalDirection(angle) {
   return directions[index];
 }
 
-/**
- * Shifts coordinates by delta meters North and East
- */
-function translateCoordinates(lat, lng, dNorthMeters, dEastMeters) {
-  const earthRadius = 6371000;
-  const dLat = (dNorthMeters / earthRadius) * (180 / Math.PI);
-  const dLng = (dEastMeters / (earthRadius * Math.cos(lat * Math.PI / 180))) * (180 / Math.PI);
-  return {
-    lat: lat + dLat,
-    lng: lng + dLng
-  };
-}
-
 // ============================================================================
 // Web Audio Synthesizer (Sci-Fi / Anime HUD SFX)
 // ============================================================================
@@ -175,7 +187,6 @@ class AnimeAudioEngine {
     }
   }
 
-  // Sci-fi high-tech lock beep
   playLockTone() {
     if (!state.soundEnabled || !this.ctx) return;
     try {
@@ -198,7 +209,6 @@ class AnimeAudioEngine {
     } catch (e) {}
   }
 
-  // Subtle telemetry pulse
   playBlip() {
     if (!state.soundEnabled || !this.ctx) return;
     try {
@@ -235,7 +245,6 @@ class ManaCanvas {
     this.resize();
     window.addEventListener('resize', () => this.resize());
 
-    // Populate initial stars
     for (let i = 0; i < 45; i++) {
       this.particles.push({
         x: Math.random() * this.canvas.width,
@@ -276,9 +285,55 @@ class ManaCanvas {
 const mana = new ManaCanvas(document.getElementById('mana-canvas'));
 
 // ============================================================================
+// Destination Switching Logic
+// ============================================================================
+function selectDestination(destKey) {
+  const dest = DESTINATIONS[destKey];
+  if (!dest) return;
+
+  state.activeDestId = destKey;
+  state.targetName = dest.name;
+  state.targetLat = dest.lat;
+  state.targetLng = dest.lng;
+
+  // Update active pill UI
+  document.querySelectorAll('.dest-pill').forEach(pill => {
+    if (pill.getAttribute('data-dest') === destKey) {
+      pill.classList.add('active');
+    } else {
+      pill.classList.remove('active');
+    }
+  });
+
+  // Update header text
+  elements.targetCoordsText.textContent = `${dest.name} (${dest.lat.toFixed(6)}° N, ${dest.lng.toFixed(6)}° E)`;
+
+  // Recalculate
+  audio.init();
+  audio.playBlip();
+  updateTelemetry();
+}
+
+// ============================================================================
 // Continuous Telemetry Calculation & UI Updates
 // ============================================================================
 function updateTelemetry() {
+  // If GPS is not acquired yet, show searching state
+  if (!state.hasGpsFix || state.currentLat === null) {
+    elements.valDistanceBig.textContent = "WAITING";
+    elements.valDistanceUnit.textContent = "FOR GPS";
+    elements.marginDeltaText.textContent = "Acquiring real device satellite fix...";
+    elements.valMarginRemaining.textContent = "--";
+    elements.valMarginStatus.textContent = "NO FIX";
+    elements.valBearing.textContent = "--°";
+    elements.valBearingCardinal.textContent = "--";
+    elements.valCurrentCoords.innerHTML = "Acquiring satellites...<br>Please enable GPS";
+    elements.valDeltaN.textContent = "--";
+    elements.valDeltaE.textContent = "--";
+    elements.valVectorStatus.textContent = "ACQUIRING";
+    return;
+  }
+
   // 1. Distance Remaining to location (meters)
   state.distanceToTarget = calculateDistance(
     state.currentLat, state.currentLng,
@@ -309,7 +364,7 @@ function updateTelemetry() {
   }
   state.previouslyArrived = state.isArrived;
 
-  // 7. Update all live displays
+  // 7. Render live dashboard
   renderDashboard();
 }
 
@@ -320,15 +375,15 @@ function onGeoLockAcquired() {
   elements.compassWrapper.classList.add('locked');
   elements.heroCard.classList.add('in-range');
   elements.hudStatusBadge.classList.add('locked');
-  elements.lockStateText.textContent = "GEO-LOCKED [IN 15m]";
-  elements.lockTag.textContent = "LOCKED";
+  elements.lockStateText.textContent = `LOCKED // ${state.targetName}`;
+  elements.lockTag.textContent = "GEO-LOCKED";
 }
 
 function onGeoLockLost() {
   elements.compassWrapper.classList.remove('locked');
   elements.heroCard.classList.remove('in-range');
   elements.hudStatusBadge.classList.remove('locked');
-  elements.lockStateText.textContent = "TRACKING TARGET";
+  elements.lockStateText.textContent = `TRACKING // ${state.targetName}`;
   elements.lockTag.textContent = "TRACKING";
 }
 
@@ -358,7 +413,6 @@ function renderDashboard() {
   }
 
   // Margin Progress Bar Fill
-  // Closer to target = higher bar percentage
   const proximityRatio = Math.max(0, Math.min(1, 1 - (dist / (margin * 4))));
   elements.marginBarFill.style.width = `${(proximityRatio * 100).toFixed(1)}%`;
 
@@ -377,88 +431,116 @@ function renderDashboard() {
   elements.valDeltaE.textContent = `${signE}${state.deltaEast.toFixed(1)} m`;
 
   // GPS Accuracy
-  elements.valGpsAcc.textContent = `±${state.gpsAccuracy.toFixed(1)}m`;
+  elements.valGpsAcc.textContent = `±${state.gpsAccuracy ? state.gpsAccuracy.toFixed(1) : 0}m`;
+  elements.valVectorStatus.textContent = "LIVE GPS";
 }
 
 // ============================================================================
 // Animation Loop (60 FPS)
 // ============================================================================
 function animationFrame(time) {
-  // 1. Calculate desired screen angle
   let desiredAngle = state.targetScreenAngle;
 
   if (state.isArrived) {
-    // Elegant anime lock pulse / slight harmonic scan
     physics.spinSpeed = (physics.spinSpeed + 0.05) % (Math.PI * 2);
     desiredAngle += Math.sin(physics.spinSpeed * 4) * 4;
-  } else {
-    // Subtle living breathing oscillation
+  } else if (state.hasGpsFix) {
     desiredAngle += Math.sin(time * 0.003) * 0.5;
+  } else {
+    // Gentle scanning sweep when waiting for initial GPS
+    desiredAngle = (time * 0.05) % 360;
   }
 
-  // 2. Shortest angular distance
   let diff = (desiredAngle - physics.angle + 540) % 360 - 180;
-
-  // 3. Spring dynamics
   physics.velocity += diff * physics.tension;
   physics.velocity *= physics.damping;
   physics.angle += physics.velocity;
 
-  // Audio blip on quick movement
-  if (Math.abs(physics.velocity) > 3.0 && time - state.lastTickTime > 180) {
-    audio.playBlip();
-    state.lastTickTime = time;
-  }
-
-  // 4. Update SVG Needle Transform
-  // Centered at (200, 200) inside 400x400 viewBox
+  // Update centered SVG Needle Transform
   elements.needleAssembly.setAttribute('transform', `translate(200, 200) rotate(${physics.angle.toFixed(2)})`);
 
-  // 5. Render anime particle background
+  // Render anime particles
   mana.render();
 
   requestAnimationFrame(animationFrame);
 }
 
 // ============================================================================
-// Real Geolocation & Sensor Management
+// Real Hardware Geolocation & Device Orientation
 // ============================================================================
 let watchId = null;
 
 function initRealGeolocation() {
-  if (!navigator.geolocation) return;
+  if (!navigator.geolocation) {
+    elements.lockStateText.textContent = "GPS NOT SUPPORTED";
+    alert("Geolocation is not supported by your browser/device.");
+    return;
+  }
+
+  elements.lockStateText.textContent = "SEEKING GPS FIX...";
+
+  // 1. Immediate one-shot fix for fastest response
+  navigator.geolocation.getCurrentPosition(
+    onGpsSuccess,
+    onGpsError,
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+  );
+
+  // 2. Continuous watch for real-time walking updates
+  if (watchId !== null) {
+    navigator.geolocation.clearWatch(watchId);
+  }
 
   watchId = navigator.geolocation.watchPosition(
-    position => {
-      if (!state.isSimulating) {
-        state.currentLat = position.coords.latitude;
-        state.currentLng = position.coords.longitude;
-        state.gpsAccuracy = position.coords.accuracy || 3.0;
-
-        if (position.coords.heading !== null && !isNaN(position.coords.heading) && position.coords.heading >= 0) {
-          state.heading = position.coords.heading;
-        }
-        updateTelemetry();
-      }
-    },
-    error => {
-      console.warn("Geolocation watch:", error.message);
-    },
-    { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+    onGpsSuccess,
+    onGpsError,
+    { enableHighAccuracy: true, timeout: 20000, maximumAge: 1000 }
   );
 }
 
-function handleOrientation(event) {
-  if (state.isSimulating) return;
+function onGpsSuccess(position) {
+  state.hasGpsFix = true;
+  state.currentLat = position.coords.latitude;
+  state.currentLng = position.coords.longitude;
+  state.gpsAccuracy = position.coords.accuracy || 3.0;
 
+  // Use hardware GPS heading if actively moving
+  if (position.coords.heading !== null && !isNaN(position.coords.heading) && position.coords.heading >= 0) {
+    state.heading = position.coords.heading;
+  }
+
+  if (!state.isArrived) {
+    elements.lockStateText.textContent = `GPS LOCKED (±${Math.round(state.gpsAccuracy)}m)`;
+  }
+
+  updateTelemetry();
+}
+
+function onGpsError(error) {
+  console.warn("GPS Position Error:", error.code, error.message);
+  if (!state.hasGpsFix) {
+    if (error.code === 1) {
+      elements.lockStateText.textContent = "GPS PERMISSION DENIED";
+    } else {
+      elements.lockStateText.textContent = "GPS WEAK SIGNAL";
+    }
+  }
+}
+
+// Device orientation sensor (Compass heading)
+function handleOrientation(event) {
   let compassHeading = null;
+
+  // iOS Safari webkitCompassHeading
   if (event.webkitCompassHeading !== undefined) {
     compassHeading = event.webkitCompassHeading;
   } else if (event.absolute === true || event.alpha !== null) {
+    // Android Chrome / Standard orientation
     compassHeading = 360 - event.alpha;
   }
 
   if (compassHeading !== null && !isNaN(compassHeading)) {
+    state.hasOrientation = true;
     state.heading = (compassHeading + 360) % 360;
     updateTelemetry();
   }
@@ -474,104 +556,15 @@ function requestSensorPermissions() {
         if (res === 'granted') {
           window.addEventListener('deviceorientation', handleOrientation, true);
           alert("📱 Phone compass sensor linked!");
+        } else {
+          alert("Sensor permission denied.");
         }
       })
       .catch(console.error);
   } else {
     window.addEventListener('deviceorientationabsolute', handleOrientation, true);
     window.addEventListener('deviceorientation', handleOrientation, true);
-    alert("📱 Device orientation listener active!");
-  }
-}
-
-// ============================================================================
-// Simulator & Testing Controls
-// ============================================================================
-function teleport(preset) {
-  audio.init();
-  audio.playBlip();
-  state.isSimulating = true;
-  updateSimUI();
-
-  switch (preset) {
-    case 'inside':
-      // 6 meters away (< 15m) -> Geo-Locked!
-      {
-        const pt = translateCoordinates(state.targetLat, state.targetLng, 4.0, 4.5);
-        state.currentLat = pt.lat;
-        state.currentLng = pt.lng;
-      }
-      break;
-    case 'edge':
-      // 14.0 meters away (just barely inside 15m margin)
-      {
-        const pt = translateCoordinates(state.targetLat, state.targetLng, 10.0, 9.8);
-        state.currentLat = pt.lat;
-        state.currentLng = pt.lng;
-      }
-      break;
-    case 'outside':
-      // 24.0 meters away (outside 15m margin by 9m)
-      {
-        const pt = translateCoordinates(state.targetLat, state.targetLng, 20.0, 13.0);
-        state.currentLat = pt.lat;
-        state.currentLng = pt.lng;
-      }
-      break;
-    case 'street':
-      // 110 meters away
-      {
-        const pt = translateCoordinates(state.targetLat, state.targetLng, 80.0, 75.0);
-        state.currentLat = pt.lat;
-        state.currentLng = pt.lng;
-      }
-      break;
-    case 'realgps':
-      state.isSimulating = false;
-      updateSimUI();
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          pos => {
-            state.currentLat = pos.coords.latitude;
-            state.currentLng = pos.coords.longitude;
-            updateTelemetry();
-          },
-          err => {
-            alert("Could not acquire real GPS: " + err.message);
-            state.isSimulating = true;
-            updateSimUI();
-          },
-          { enableHighAccuracy: true }
-        );
-      }
-      return;
-  }
-
-  updateTelemetry();
-}
-
-function walk(dNorth, dEast) {
-  audio.init();
-  audio.playBlip();
-  state.isSimulating = true;
-  updateSimUI();
-
-  const moved = translateCoordinates(
-    state.currentLat, state.currentLng,
-    dNorth * state.stepSizeMeters,
-    dEast * state.stepSizeMeters
-  );
-  state.currentLat = moved.lat;
-  state.currentLng = moved.lng;
-
-  updateTelemetry();
-}
-
-function updateSimUI() {
-  if (state.isSimulating) {
-    elements.btnToggleSim.classList.add('active');
-  } else {
-    elements.btnToggleSim.classList.remove('active');
+    alert("📱 Device orientation listener active! Point your device to steer the compass.");
   }
 }
 
@@ -579,45 +572,12 @@ function updateSimUI() {
 // Event Listeners
 // ============================================================================
 function initEventListeners() {
-  // Preset buttons
-  document.querySelectorAll('.btn-preset-anime').forEach(btn => {
-    btn.addEventListener('click', () => {
-      teleport(btn.getAttribute('data-preset'));
+  // Destination pills
+  document.querySelectorAll('.dest-pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      const destKey = pill.getAttribute('data-dest');
+      selectDestination(destKey);
     });
-  });
-
-  // D-Pad walk
-  document.getElementById('dpad-n').addEventListener('click', () => walk(1, 0));
-  document.getElementById('dpad-s').addEventListener('click', () => walk(-1, 0));
-  document.getElementById('dpad-e').addEventListener('click', () => walk(0, 1));
-  document.getElementById('dpad-w').addEventListener('click', () => walk(0, -1));
-
-  // Toggle step size (1m -> 5m -> 15m)
-  elements.dpadStepSizeBtn.addEventListener('click', () => {
-    audio.init();
-    audio.playBlip();
-    if (state.stepSizeMeters === 5) state.stepSizeMeters = 15;
-    else if (state.stepSizeMeters === 15) state.stepSizeMeters = 1;
-    else state.stepSizeMeters = 5;
-    elements.stepSizeLabel.textContent = `${state.stepSizeMeters}m`;
-  });
-
-  // Keyboard navigation
-  window.addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT') return;
-    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') walk(1, 0);
-    else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') walk(-1, 0);
-    else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') walk(0, 1);
-    else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') walk(0, -1);
-  });
-
-  // Simulated Heading Slider
-  elements.simHeadingSlider.addEventListener('input', e => {
-    state.isSimulating = true;
-    updateSimUI();
-    state.heading = parseFloat(e.target.value);
-    elements.simHeadingVal.textContent = `${Math.round(state.heading).toString().padStart(3, '0')}° (${getCardinalDirection(state.heading)})`;
-    updateTelemetry();
   });
 
   // Sound toggle
@@ -631,18 +591,15 @@ function initEventListeners() {
   // Sensor permission button
   elements.btnEnableSensors.addEventListener('click', requestSensorPermissions);
 
-  // Toggle Sim Drawer
-  elements.btnToggleSim.addEventListener('click', () => {
+  // GPS Re-lock button
+  elements.btnRefreshGps.addEventListener('click', () => {
     audio.init();
     audio.playBlip();
-    elements.simDrawer.classList.toggle('hidden');
+    elements.lockStateText.textContent = "REFRESHING GPS...";
+    initRealGeolocation();
   });
 
-  elements.btnCloseSim.addEventListener('click', () => {
-    elements.simDrawer.classList.add('hidden');
-  });
-
-  // Target Edit Modal
+  // Custom Target Edit Modal
   elements.btnEditTarget.addEventListener('click', () => {
     audio.init();
     audio.playBlip();
@@ -670,39 +627,39 @@ function initEventListeners() {
 
     if (isNaN(nLat) || isNaN(nLng)) return;
 
+    state.activeDestId = 'custom';
+    state.targetName = 'Custom Target';
     state.targetLat = nLat;
     state.targetLng = nLng;
     state.errorMarginMeters = nMargin || 15;
 
-    elements.targetCoordsText.textContent = `${state.targetLat.toFixed(6)}° N, ${state.targetLng.toFixed(6)}° E`;
+    // Deselect preset pills
+    document.querySelectorAll('.dest-pill').forEach(p => p.classList.remove('active'));
+
+    elements.targetCoordsText.textContent = `Custom (${state.targetLat.toFixed(6)}° N, ${state.targetLng.toFixed(6)}° E)`;
     elements.modalTarget.style.display = 'none';
 
     updateTelemetry();
   });
 
-  // First interaction audio unlock
+  // Register orientation listeners automatically
+  window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+  window.addEventListener('deviceorientation', handleOrientation, true);
+
+  // Audio unlock
   window.addEventListener('click', () => audio.init(), { once: true });
   window.addEventListener('touchstart', () => audio.init(), { once: true });
 }
 
 // ============================================================================
-// Initialization
+// Initialization Entry Point
 // ============================================================================
 function init() {
   initEventListeners();
   initRealGeolocation();
 
-  // Initial location ~24m from Kolkata target for live testing
-  const offset = translateCoordinates(state.targetLat, state.targetLng, 20.0, 13.0);
-  state.currentLat = offset.lat;
-  state.currentLng = offset.lng;
-
-  elements.targetCoordsText.textContent = `${state.targetLat.toFixed(6)}° N, ${state.targetLng.toFixed(6)}° E`;
-  elements.simHeadingSlider.value = state.heading;
-  elements.simHeadingVal.textContent = `${Math.round(state.heading).toString().padStart(3, '0')}° (${getCardinalDirection(state.heading)})`;
-
-  updateTelemetry();
-  updateSimUI();
+  // Set initial default destination (Apartment 2)
+  selectDestination('apt_2');
 
   // Start 60fps render loop
   requestAnimationFrame(animationFrame);

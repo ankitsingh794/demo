@@ -20,14 +20,45 @@
         <span class="hud-tag">AETHER-NAV // SYS.v2.4</span>
         <span class="hud-status-badge" id="hud-status-badge">
           <span class="badge-dot"></span>
-          <span id="lock-state-text">SEEKING TARGET</span>
+          <span id="lock-state-text">SEEKING GPS...</span>
         </span>
       </div>
       <h1 class="hud-title">GEO-LOCK COMPASS</h1>
+      
+      <!-- Quick Destination Switcher (College Ground, Apartment 1, Apartment 2) -->
+      <div class="dest-switcher-box">
+        <span class="switcher-tag">LOCKED TARGET LOCATION:</span>
+        <div class="dest-pill-group">
+          <button class="dest-pill" data-dest="college_ground" id="dest-college">
+            <span class="dest-icon">🎓</span>
+            <span class="dest-meta">
+              <strong>College Ground</strong>
+              <small>22.576607, 88.427406</small>
+            </span>
+          </button>
+
+          <button class="dest-pill" data-dest="apt_1" id="dest-apt1">
+            <span class="dest-icon">🏢</span>
+            <span class="dest-meta">
+              <strong>Apartment 1</strong>
+              <small>22.593239, 88.431552</small>
+            </span>
+          </button>
+
+          <button class="dest-pill active" data-dest="apt_2" id="dest-apt2">
+            <span class="dest-icon">🏠</span>
+            <span class="dest-meta">
+              <strong>Apartment 2</strong>
+              <small>22.592722, 88.431234</small>
+            </span>
+          </button>
+        </div>
+      </div>
+
       <div class="target-chip">
-        <span class="chip-label">TARGET [DESTINATION]:</span>
-        <span class="chip-coords" id="target-coords-text">22.592722° N, 88.431234° E</span>
-        <button id="btn-edit-target" class="btn-hud-tiny" title="Configure target coordinates">EDIT</button>
+        <span class="chip-label">ACTIVE TARGET:</span>
+        <span class="chip-coords" id="target-coords-text">Apartment 2 (22.592722° N, 88.431234° E)</span>
+        <button id="btn-edit-target" class="btn-hud-tiny" title="Configure target coordinates">CUSTOM</button>
       </div>
     </header>
 
@@ -288,7 +319,7 @@
       </div>
     </section>
 
-    <!-- Bottom Action & Test Deck -->
+    <!-- Bottom Action Deck -->
     <footer class="hud-footer">
       <button id="btn-sound-toggle" class="btn-hud">
         <span id="sound-icon">🔊</span> AUDIO
@@ -298,61 +329,10 @@
         📱 COMPASS SENSOR
       </button>
 
-      <button id="btn-toggle-sim" class="btn-hud active">
-        🧪 SIMULATOR
+      <button id="btn-refresh-gps" class="btn-hud">
+        📍 GPS RE-LOCK
       </button>
     </footer>
-
-    <!-- Interactive Geo-Lock Test & Simulation Drawer -->
-    <section class="sim-drawer" id="sim-drawer">
-      <div class="drawer-header">
-        <span class="drawer-title">⚡ GEO-LOCK ERROR MARGIN TEST CONTROLS</span>
-        <button id="btn-close-sim" class="btn-hud-tiny">✕</button>
-      </div>
-
-      <div class="sim-presets-row">
-        <button class="btn-preset-anime highlight" data-preset="inside" title="Teleport inside 15m zone (6m away)">
-          🎯 INSIDE SPOT (6m) [LOCKED]
-        </button>
-        <button class="btn-preset-anime" data-preset="edge" title="Teleport to 14m (on the 15m edge)">
-          ⚠️ AT 15m EDGE (14m)
-        </button>
-        <button class="btn-preset-anime" data-preset="outside" title="Teleport to 24m (just outside)">
-          🚶 OUTSIDE (24m)
-        </button>
-        <button class="btn-preset-anime" data-preset="street" title="Teleport 110m away">
-          🏃 BLOCK (110m)
-        </button>
-        <button class="btn-preset-anime" data-preset="realgps" title="Switch to device real GPS sensor">
-          📍 REAL DEVICE GPS
-        </button>
-      </div>
-
-      <!-- Walk Step & Heading Controls -->
-      <div class="sim-walk-row">
-        <div class="dpad-group">
-          <span class="dpad-label">STEP TOWARD SPOT:</span>
-          <div class="dpad-mini">
-            <button class="btn-step" id="dpad-n">▲ N</button>
-            <div class="dpad-h-row">
-              <button class="btn-step" id="dpad-w">◀ W</button>
-              <button class="btn-step-size" id="dpad-step-size-btn"><span id="step-size-label">5m</span></button>
-              <button class="btn-step" id="dpad-e">E ▶</button>
-            </div>
-            <button class="btn-step" id="dpad-s">▼ S</button>
-          </div>
-        </div>
-
-        <div class="heading-group">
-          <div class="heading-label-line">
-            <span>DEVICE FACING:</span>
-            <strong id="sim-heading-val">045° (NE)</strong>
-          </div>
-          <input type="range" id="sim-heading-slider" min="0" max="359" value="45" class="hud-slider">
-          <small class="slider-hint">Rotate heading slider to verify needle stays locked on target!</small>
-        </div>
-      </div>
-    </section>
 
     <!-- Modal: Edit Target & Error Margin -->
     <div class="modal-backdrop" id="modal-target" style="display: none;">
