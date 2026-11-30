@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Noto+Sans+JP:wght@500;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=3.0">
+  <link rel="stylesheet" href="style.css?v=4.0">
 </head>
 <body class="anime-body">
   <!-- Dynamic anime particle starfield canvas -->
@@ -17,7 +17,7 @@
     <!-- Top Anime HUD Header (Compact for all screen resolutions) -->
     <header class="hud-header">
       <div class="hud-top-line">
-        <span class="hud-tag">AETHER-NAV // SYS.v3.0</span>
+        <span class="hud-tag">AETHER-NAV // SYS.v4.0</span>
         <span class="hud-status-badge" id="hud-status-badge">
           <span class="badge-dot"></span>
           <span id="lock-state-text">SEEKING GPS...</span>
@@ -378,6 +378,49 @@
           <span class="diag-footer">STATUS: <strong id="val-vector-status">STANDBY</strong></span>
         </div>
       </div>
+
+      <!-- Z-Axis & Floor Level Telemetry Card -->
+      <div class="floor-telemetry-card" id="floor-card">
+        <div class="floor-header">
+          <div class="floor-title-row">
+            <span class="floor-icon" id="floor-trend-icon">🏢</span>
+            <span class="floor-title">Z-AXIS // FLOOR TRACKER</span>
+          </div>
+          <span class="floor-trend-badge" id="floor-trend-badge">LEVEL STABLE</span>
+        </div>
+
+        <div class="floor-main-row">
+          <div class="floor-level-display">
+            <span class="floor-level-val" id="val-floor-number">G</span>
+            <span class="floor-level-name" id="val-floor-name">GROUND FLOOR</span>
+          </div>
+
+          <!-- Vertical Elevation Mini-Gauge -->
+          <div class="vertical-gauge-container">
+            <div class="v-gauge-track">
+              <div class="v-gauge-marker" id="v-gauge-marker" style="bottom: 50%;"></div>
+              <div class="v-gauge-center-line"></div>
+            </div>
+            <div class="v-gauge-readout">
+              <span id="val-rel-altitude">+0.0 m</span>
+              <small>REL TO BASE</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- Floor Calibration & Z-Axis Detail Footer -->
+        <div class="floor-footer">
+          <div class="floor-meta-text">
+            <span>RAW ALT: <strong id="val-raw-altitude">-- m</strong> (±<strong id="val-alt-acc">--</strong>)</span>
+            <span id="baro-readout" style="display: none;">BARO: <strong id="val-baro-pressure">-- hPa</strong></span>
+          </div>
+          <div class="floor-action-buttons">
+            <button class="btn-floor-action" id="btn-floor-down" title="Step down 1 floor">-1F</button>
+            <button class="btn-floor-action" id="btn-floor-calibrate" title="Calibrate current height as Ground Floor (0F)">SET GROUND</button>
+            <button class="btn-floor-action" id="btn-floor-up" title="Step up 1 floor">+1F</button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- Bottom Action Deck -->
@@ -431,6 +474,6 @@
     </div>
   </div>
 
-  <script src="compass.js?v=3.0"></script>
+  <script src="compass.js?v=4.0"></script>
 </body>
 </html>

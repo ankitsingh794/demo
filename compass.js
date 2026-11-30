@@ -60,6 +60,20 @@ const state = {
   isSimulatingHold: false,   // Can be toggled with TEST HOLD button
   lastFrameTimestamp: null,
 
+  // Vertical Z-Axis & Floor Tracking State
+  floorState: {
+    floorHeightMeters: 3.0,     // 3.0 meters per floor standard
+    baselineAltitude: null,    // ground level reference altitude (m)
+    rawAltitude: null,         // current GPS altitude above sea level (m)
+    altitudeAccuracy: null,    // GPS vertical accuracy (m)
+    relativeAltitude: 0.0,     // current height relative to baseline (m)
+    currentFloor: 0,           // 0 = Ground, 1 = 1F, 2 = 2F, -1 = B1
+    prevRelativeAltitude: 0.0,
+    verticalTrend: 'STABLE',   // 'ASCENDING', 'DESCENDING', 'STABLE'
+    baroPressure: null,        // atmospheric pressure in hPa
+    baselineBaro: null
+  },
+
   // Live Navigation Metrics
   distanceToTarget: 0,
   bearingToTarget: 0,
@@ -104,7 +118,12 @@ function cacheElements() {
     'sphere-overlay', 'sphere-svg', 'sphere-mana-circle', 'sphere-liquid-rect',
     'sphere-wave-crest', 'sphere-outer-arc', 'sphere-val-pct', 'sphere-val-time',
     'sphere-val-status', 'hold-sphere-card', 'hold-icon', 'hold-badge', 'hold-bar-fill',
-    'hold-hint', 'hold-status-pct', 'banner-lock-heading', 'banner-lock-sub'
+    'hold-hint', 'hold-status-pct', 'banner-lock-heading', 'banner-lock-sub',
+    // Z-Axis Floor elements
+    'floor-card', 'floor-trend-icon', 'floor-trend-badge', 'val-floor-number',
+    'val-floor-name', 'v-gauge-marker', 'val-rel-altitude', 'val-raw-altitude',
+    'val-alt-acc', 'baro-readout', 'val-baro-pressure', 'btn-floor-down',
+    'btn-floor-calibrate', 'btn-floor-up'
   ];
 
   ids.forEach(id => {
@@ -473,6 +492,80 @@ function renderDashboard() {
   // GPS Accuracy
   if (el.valGpsAcc) el.valGpsAcc.textContent = `±${state.gpsAccuracy ? state.gpsAccuracy.toFixed(1) : 0}m`;
   if (el.valVectorStatus) el.valVectorStatus.textContent = "LIVE GPS";
+
+  // Z-Axis Elevation & Floor Telemetry
+  renderFloorTelemetry();
+}
+
+/**
+ * Returns formatted short and long labels for a given floor number
+ */
+function getFloorLabel(floorNum) {
+  if (floorNum === 0) return { short: 'G', full: 'GROUND FLOOR' };
+  if (floorNum === 1) return { short: '1F', full: '1ST FLOOR' };
+  if (floorNum === 2) return { short: '2F', full: '2ND FLOOR' };
+  if (floorNum === 3) return { short: '3F', full: '3RD FLOOR' };
+  if (floorNum > 3) return { short: `${floorNum}F`, full: `${floorNum}TH FLOOR` };
+  if (floorNum === -1) return { short: 'B1', full: 'BASEMENT 1' };
+  if (floorNum === -2) return { short: 'B2', full: 'BASEMENT 2' };
+  return { short: `B${Math.abs(floorNum)}`, full: `BASEMENT ${Math.abs(floorNum)}` };
+}
+
+/**
+ * Renders Z-Axis Elevation, Floor number, Vertical Gauge, and Trend
+ */
+function renderFloorTelemetry() {
+  const fs = state.floorState;
+  const floorInfo = getFloorLabel(fs.currentFloor);
+
+  if (el.valFloorNumber) el.valFloorNumber.textContent = floorInfo.short;
+  if (el.valFloorName) el.valFloorName.textContent = floorInfo.full;
+
+  // Relative altitude (e.g. +3.0 m, -6.0 m)
+  if (el.valRelAltitude) {
+    const sign = fs.relativeAltitude >= 0 ? '+' : '';
+    el.valRelAltitude.textContent = `${sign}${fs.relativeAltitude.toFixed(1)} m`;
+  }
+
+  // Raw altitude & vertical accuracy
+  if (el.valRawAltitude) {
+    el.valRawAltitude.textContent = fs.rawAltitude !== null ? `${fs.rawAltitude.toFixed(1)} m` : '-- m';
+  }
+  if (el.valAltAcc) {
+    el.valAltAcc.textContent = fs.altitudeAccuracy !== null ? `${fs.altitudeAccuracy.toFixed(1)}m` : '--';
+  }
+
+  // Vertical trend indicator (badge & icon)
+  if (el.floorTrendBadge) {
+    el.floorTrendBadge.className = 'floor-trend-badge';
+    if (fs.verticalTrend === 'ASCENDING') {
+      el.floorTrendBadge.classList.add('ascending');
+      el.floorTrendBadge.textContent = '▲ ASCENDING';
+      if (el.floorTrendIcon) el.floorTrendIcon.textContent = '🔼';
+    } else if (fs.verticalTrend === 'DESCENDING') {
+      el.floorTrendBadge.classList.add('descending');
+      el.floorTrendBadge.textContent = '▼ DESCENDING';
+      if (el.floorTrendIcon) el.floorTrendIcon.textContent = '🔽';
+    } else {
+      el.floorTrendBadge.textContent = 'LEVEL STABLE';
+      if (el.floorTrendIcon) el.floorTrendIcon.textContent = '🏢';
+    }
+  }
+
+  // Vertical gauge marker
+  // Baseline is middle (50%). Range is ±15 meters (±5 floors)
+  if (el.vGaugeMarker) {
+    const clampedRel = Math.max(-15, Math.min(15, fs.relativeAltitude));
+    // -15m -> 5%, 0m -> 50%, +15m -> 95%
+    const pct = 50 + (clampedRel / 15) * 45;
+    el.vGaugeMarker.style.bottom = `${pct.toFixed(1)}%`;
+  }
+
+  // Barometer readout if supported and reporting
+  if (fs.baroPressure !== null) {
+    if (el.baroReadout) el.baroReadout.style.display = 'inline';
+    if (el.valBaroPressure) el.valBaroPressure.textContent = `${fs.baroPressure.toFixed(1)} hPa`;
+  }
 }
 
 // ============================================================================
@@ -662,6 +755,36 @@ function onGpsSuccess(position) {
     state.heading = position.coords.heading;
   }
 
+  // Z-Axis Elevation & Floor calculation from GPS altitude
+  if (position.coords.altitude !== null && !isNaN(position.coords.altitude)) {
+    const rawAlt = position.coords.altitude;
+    state.floorState.rawAltitude = rawAlt;
+    state.floorState.altitudeAccuracy = (position.coords.altitudeAccuracy !== null && !isNaN(position.coords.altitudeAccuracy))
+      ? position.coords.altitudeAccuracy
+      : 3.0;
+
+    // Establish baseline altitude on first fix as Ground Floor
+    if (state.floorState.baselineAltitude === null) {
+      state.floorState.baselineAltitude = rawAlt;
+    }
+
+    const relAlt = rawAlt - state.floorState.baselineAltitude;
+    const prevRel = state.floorState.prevRelativeAltitude;
+    const diff = relAlt - prevRel;
+
+    if (diff > 0.35) {
+      state.floorState.verticalTrend = 'ASCENDING';
+    } else if (diff < -0.35) {
+      state.floorState.verticalTrend = 'DESCENDING';
+    } else {
+      state.floorState.verticalTrend = 'STABLE';
+    }
+
+    state.floorState.prevRelativeAltitude = relAlt;
+    state.floorState.relativeAltitude = relAlt;
+    state.floorState.currentFloor = Math.round(relAlt / state.floorState.floorHeightMeters);
+  }
+
   if (!state.isArrived && el.lockStateText) {
     el.lockStateText.textContent = `GPS LOCKED (±${Math.round(state.gpsAccuracy)}m)`;
   }
@@ -716,6 +839,51 @@ function requestSensorPermissions() {
     window.addEventListener('deviceorientationabsolute', handleOrientation, true);
     window.addEventListener('deviceorientation', handleOrientation, true);
     alert("📱 Device orientation listener active! Point your device to steer the compass.");
+  }
+}
+
+/**
+ * Initializes hardware Barometer Generic Sensor API if available on device
+ */
+function initBarometer() {
+  if (typeof Barometer !== 'undefined') {
+    try {
+      const sensor = new Barometer({ frequency: 2 });
+      sensor.addEventListener('reading', () => {
+        const pressure = sensor.pressure;
+        if (pressure && !isNaN(pressure)) {
+          state.floorState.baroPressure = pressure;
+          if (state.floorState.baselineBaro === null) {
+            state.floorState.baselineBaro = pressure;
+          }
+          // Barometric formula: ~8.43 meters per hPa near sea level
+          const deltaAlt = (state.floorState.baselineBaro - pressure) * 8.43;
+
+          // If GPS altitude is missing or has high uncertainty, use barometer for relative altitude
+          if (state.floorState.rawAltitude === null || (state.floorState.altitudeAccuracy && state.floorState.altitudeAccuracy > 15)) {
+            const prevRel = state.floorState.relativeAltitude;
+            const diff = deltaAlt - prevRel;
+            if (diff > 0.35) {
+              state.floorState.verticalTrend = 'ASCENDING';
+            } else if (diff < -0.35) {
+              state.floorState.verticalTrend = 'DESCENDING';
+            } else {
+              state.floorState.verticalTrend = 'STABLE';
+            }
+            state.floorState.relativeAltitude = deltaAlt;
+            state.floorState.currentFloor = Math.round(deltaAlt / state.floorState.floorHeightMeters);
+            renderFloorTelemetry();
+          }
+        }
+      });
+      sensor.addEventListener('error', (e) => {
+        console.warn("Barometer reading error:", e.error);
+      });
+      sensor.start();
+      if (el.baroReadout) el.baroReadout.style.display = 'inline';
+    } catch (err) {
+      console.warn("Barometer sensor not supported or restricted:", err);
+    }
   }
 }
 
@@ -827,6 +995,54 @@ function initEventListeners() {
     });
   }
 
+  // Floor Calibration & Manual Adjustment Controls
+  if (el.btnFloorCalibrate) {
+    el.btnFloorCalibrate.addEventListener('click', () => {
+      audio.init();
+      audio.playLockTone();
+      if (state.floorState.rawAltitude !== null) {
+        state.floorState.baselineAltitude = state.floorState.rawAltitude;
+      }
+      if (state.floorState.baroPressure !== null) {
+        state.floorState.baselineBaro = state.floorState.baroPressure;
+      }
+      state.floorState.relativeAltitude = 0.0;
+      state.floorState.currentFloor = 0;
+      state.floorState.verticalTrend = 'STABLE';
+      renderFloorTelemetry();
+    });
+  }
+
+  if (el.btnFloorUp) {
+    el.btnFloorUp.addEventListener('click', () => {
+      audio.init();
+      audio.playBlip();
+      state.floorState.currentFloor += 1;
+      state.floorState.relativeAltitude = state.floorState.currentFloor * state.floorState.floorHeightMeters;
+      state.floorState.verticalTrend = 'ASCENDING';
+      renderFloorTelemetry();
+      setTimeout(() => {
+        state.floorState.verticalTrend = 'STABLE';
+        renderFloorTelemetry();
+      }, 1500);
+    });
+  }
+
+  if (el.btnFloorDown) {
+    el.btnFloorDown.addEventListener('click', () => {
+      audio.init();
+      audio.playBlip();
+      state.floorState.currentFloor -= 1;
+      state.floorState.relativeAltitude = state.floorState.currentFloor * state.floorState.floorHeightMeters;
+      state.floorState.verticalTrend = 'DESCENDING';
+      renderFloorTelemetry();
+      setTimeout(() => {
+        state.floorState.verticalTrend = 'STABLE';
+        renderFloorTelemetry();
+      }, 1500);
+    });
+  }
+
   // Register orientation listeners automatically
   window.addEventListener('deviceorientationabsolute', handleOrientation, true);
   window.addEventListener('deviceorientation', handleOrientation, true);
@@ -844,9 +1060,13 @@ function init() {
   mana = new ManaCanvas(document.getElementById('mana-canvas'));
   initEventListeners();
   initRealGeolocation();
+  initBarometer();
 
   // Set initial default destination (Apartment 2)
   selectDestination('apt_2');
+
+  // Initial Floor UI render
+  renderFloorTelemetry();
 
   // Start 60fps render loop
   requestAnimationFrame(animationFrame);

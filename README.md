@@ -31,6 +31,25 @@ When walking inside the **10-meter circle** of the selected destination:
      - A celebratory anime fanfare plays (synthesized via Web Audio API).
      - Banner proclaims: `✨ 100% SPHERE ANCHORED // LOCATION SECURED (15s COMPLETED)`.
 
+## 🏢 Z-Axis Elevation & Floor Level Tracker
+
+A dedicated vertical telemetry module that measures changes in vertical height (Z-axis) to determine what floor you are currently on:
+
+* **Real Altitude Tracking**: Reads `position.coords.altitude` and `altitudeAccuracy` directly from GPS hardware.
+* **Barometric Pressure Sensor**: Detects micro-altitude changes via the hardware Barometer Generic Sensor API (`window.Barometer`, $\approx 8.43\text{m/hPa}$) when supported by the device.
+* **Floor Level Determination**:
+  - Baseline altitude $Z_0$ is automatically locked to Ground Floor (`G`) on first fix.
+  - Computes relative elevation $\Delta Z = Z - Z_0$.
+  - Maps height to floors based on standard architectural floor height ($3.0\text{ meters}$ per floor):
+    - `G`: Ground Floor ($0\text{m}$)
+    - `1F`, `2F`, `3F`, ...: Upper floors
+    - `B1`, `B2`: Basements (below ground level)
+* **Vertical Trend Dynamics**: Detects vertical velocity trends (`▲ ASCENDING`, `▼ DESCENDING`, `LEVEL STABLE`).
+* **Vertical Mini-Gauge**: Real-time anime vertical gauge with central zero-marker and range of $\pm 15\text{m}$ ($\pm 5$ floors).
+* **Calibration & Adjustment Controls**:
+  - `SET GROUND`: Recalibrates current height/pressure as Ground Floor ($0\text{F}$).
+  - `+1F` / `-1F`: Manual override step buttons for indoor multi-story navigation where GPS satellite visibility is obstructed.
+
 ---
 
 ## 🧭 Hardware GPS & Telemetry
