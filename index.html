@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AetherLock // Anime Geo-Lock Compass</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Noto+Sans+JP:wght@500;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="anime-body">
+  <!-- Dynamic anime particle starfield canvas -->
+  <canvas id="mana-canvas"></canvas>
+
+  <div class="hud-container">
+    <!-- Top Anime HUD Header -->
+    <header class="hud-header">
+      <div class="hud-top-line">
+        <span class="hud-tag">AETHER-NAV // SYS.v2.4</span>
+        <span class="hud-status-badge" id="hud-status-badge">
+          <span class="badge-dot"></span>
+          <span id="lock-state-text">SEEKING TARGET</span>
+        </span>
+      </div>
+      <h1 class="hud-title">GEO-LOCK COMPASS</h1>
+      <div class="target-chip">
+        <span class="chip-label">TARGET [DESTINATION]:</span>
+        <span class="chip-coords" id="target-coords-text">22.593239° N, 88.431552° E</span>
+        <button id="btn-edit-target" class="btn-hud-tiny" title="Configure target coordinates">EDIT</button>
+      </div>
+    </header>
+
+    <!-- Center Stage: Anime Magical Circle Compass -->
+    <main class="compass-viewport">
+      <div class="compass-ring-container" id="compass-wrapper">
+        <!-- Lock-on Reticle (Glows when within 15m) -->
+        <div class="lock-reticle" id="lock-reticle">
+          <div class="reticle-bracket top-left"></div>
+          <div class="reticle-bracket top-right"></div>
+          <div class="reticle-bracket bottom-left"></div>
+          <div class="reticle-bracket bottom-right"></div>
+          <div class="reticle-pulse-circle"></div>
+        </div>
+
+        <!-- SVG Anime Compass -->
+        <svg class="anime-compass-svg" viewBox="0 0 400 400" id="compass-svg">
+          <defs>
+            <!-- Cyan Glow Filter -->
+            <filter id="cyan-glow" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <!-- Gold Glow Filter -->
+            <filter id="gold-glow" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="6" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <!-- Radial gradient for inner dial -->
+            <radialGradient id="dial-bg" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#0f1b33" />
+              <stop offset="65%" stop-color="#09101f" />
+              <stop offset="100%" stop-color="#04070d" />
+            </radialGradient>
+            <!-- Blade Neon Cyan Gradient -->
+            <linearGradient id="blade-cyan" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#ffffff" />
+              <stop offset="30%" stop-color="#00f2fe" />
+              <stop offset="100%" stop-color="#0066ff" />
+            </linearGradient>
+            <!-- Blade Neon Pink Gradient for Tail -->
+            <linearGradient id="blade-pink" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#ff007f" />
+              <stop offset="70%" stop-color="#7928ca" />
+              <stop offset="100%" stop-color="#2a0845" />
+            </linearGradient>
+          </defs>
+
+          <!-- Outer Magical Circle & Rune Ring -->
+          <circle cx="200" cy="200" r="190" fill="none" stroke="#00f2fe" stroke-width="1.5" stroke-dasharray="4 8" opacity="0.4" />
+          <circle cx="200" cy="200" r="180" fill="none" stroke="#00f2fe" stroke-width="2" opacity="0.7" />
+          <circle cx="200" cy="200" r="176" fill="url(#dial-bg)" stroke="#1a3258" stroke-width="3" />
+
+          <!-- Geometric Magic Inscriptions -->
+          <!-- Hexagram / Astrological Rings -->
+          <circle cx="200" cy="200" r="145" fill="none" stroke="#00f2fe" stroke-width="1" stroke-dasharray="2 12" opacity="0.6" />
+          <polygon points="200,55 325,272 75,272" fill="none" stroke="#00f2fe" stroke-width="1" opacity="0.22" />
+          <polygon points="200,345 325,128 75,128" fill="none" stroke="#00f2fe" stroke-width="1" opacity="0.22" />
+
+          <circle cx="200" cy="200" r="110" fill="none" stroke="#00f2fe" stroke-width="1.5" opacity="0.5" />
+          <circle cx="200" cy="200" r="75" fill="none" stroke="#00f2fe" stroke-width="1" stroke-dasharray="8 6" opacity="0.4" />
+
+          <!-- Degree Ticks -->
+          <!-- 12 major hour ticks -->
+          <g stroke="#00f2fe" stroke-width="2" opacity="0.8">
+            <line x1="200" y1="26" x2="200" y2="42" stroke-width="3.5" stroke="#ff3366" filter="url(#gold-glow)" />
+            <line x1="374" y1="200" x2="358" y2="200" stroke-width="3" />
+            <line x1="200" y1="374" x2="200" y2="358" stroke-width="3" />
+            <line x1="26" y1="200" x2="42" y2="200" stroke-width="3" />
+          </g>
+
+          <!-- 30 Degree Subtle Ticks -->
+          <g stroke="#00f2fe" stroke-width="1.5" opacity="0.4">
+            <line x1="287" y1="50" x2="279" y2="64" />
+            <line x1="350" y1="113" x2="336" y2="121" />
+            <line x1="350" y1="287" x2="336" y2="279" />
+            <line x1="287" y1="350" x2="279" y2="336" />
+            <line x1="113" y1="350" x2="121" y2="336" />
+            <line x1="50" y1="287" x2="64" y2="279" />
+            <line x1="50" y1="113" x2="64" y2="121" />
+            <line x1="113" y1="50" x2="121" y2="64" />
+          </g>
+
+          <!-- Kanji + English Anime Cardinal Markers -->
+          <!-- North: 北 N -->
+          <g class="cardinal-marker cardinal-north" filter="url(#gold-glow)">
+            <text x="200" y="65" text-anchor="middle" class="cardinal-kanji">北</text>
+            <text x="200" y="80" text-anchor="middle" class="cardinal-en">N</text>
+          </g>
+          <!-- East: 東 E -->
+          <g class="cardinal-marker">
+            <text x="338" y="196" text-anchor="middle" class="cardinal-kanji">東</text>
+            <text x="338" y="212" text-anchor="middle" class="cardinal-en">E</text>
+          </g>
+          <!-- South: 南 S -->
+          <g class="cardinal-marker">
+            <text x="200" y="325" text-anchor="middle" class="cardinal-kanji">南</text>
+            <text x="200" y="340" text-anchor="middle" class="cardinal-en">S</text>
+          </g>
+          <!-- West: 西 W -->
+          <g class="cardinal-marker">
+            <text x="62" y="196" text-anchor="middle" class="cardinal-kanji">西</text>
+            <text x="62" y="212" text-anchor="middle" class="cardinal-en">W</text>
+          </g>
+
+          <!-- ============================================================== -->
+          <!-- ANIME NEEDLE: Centered exactly at (0, 0) and translated to 200, 200 -->
+          <!-- ============================================================== -->
+          <g id="needle-assembly" transform="translate(200, 200) rotate(0)">
+            <!-- Target Seeking Glowing Blade (Points to Target Location!) -->
+            <!-- Radiant Outer Aura -->
+            <path d="M 0,-152 L 20,-30 L 12,0 L -12,0 L -20,-30 Z" fill="#00f2fe" opacity="0.35" filter="url(#cyan-glow)" />
+
+            <!-- Main Crystalline Blade -->
+            <path d="M 0,-146 
+                     L 15,-35 
+                     L 8,0 
+                     L -8,0 
+                     L -15,-35 
+                     Z" 
+                  fill="url(#blade-cyan)" 
+                  stroke="#ffffff" 
+                  stroke-width="1.5" 
+                  stroke-linejoin="round" />
+
+            <!-- Blade Center Plasma Channel -->
+            <line x1="0" y1="-140" x2="0" y2="-10" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" />
+
+            <!-- Target Reticle on Blade -->
+            <circle cx="0" cy="-65" r="7" fill="none" stroke="#ffffff" stroke-width="1.5" />
+            <line x1="0" y1="-75" x2="0" y2="-55" stroke="#ffffff" stroke-width="1.5" />
+            <line x1="-10" y1="-65" x2="10" y2="-65" stroke="#ffffff" stroke-width="1.5" />
+
+            <!-- Counterbalance Winged Tail (Anime Magenta) -->
+            <path d="M 0,0 
+                     L 14,35 
+                     L 8,85 
+                     L 0,105 
+                     L -8,85 
+                     L -14,35 
+                     Z" 
+                  fill="url(#blade-pink)" 
+                  stroke="#ff007f" 
+                  stroke-width="1.5" 
+                  stroke-linejoin="round" />
+
+            <!-- Tail Inner Core Line -->
+            <line x1="0" y1="15" x2="0" y2="85" stroke="#ff77bb" stroke-width="1.5" />
+
+            <!-- Center Anime Mana Core -->
+            <circle cx="0" cy="0" r="22" fill="#09101f" stroke="#00f2fe" stroke-width="3" filter="url(#cyan-glow)" />
+            <circle cx="0" cy="0" r="14" fill="#00f2fe" opacity="0.8" />
+            <circle cx="0" cy="0" r="7" fill="#ffffff" />
+            
+            <!-- Rotating core energy ring -->
+            <circle cx="0" cy="0" r="18" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="3 4" />
+          </g>
+          <!-- ============================================================== -->
+
+          <!-- Lens Reflection Arc -->
+          <path d="M 80,120 A 140 140 0 0 1 320,120 A 138 125 0 0 0 80,120 Z" fill="#ffffff" opacity="0.08" pointer-events="none" />
+        </svg>
+
+        <!-- Geo-Lock Achieved Banner (Pops up when within 15 meters) -->
+        <div class="lock-banner" id="lock-banner">
+          <div class="lock-banner-inner">
+            <span class="lock-badge-icon">⚡</span>
+            <div class="lock-banner-text">
+              <span class="lock-heading">TARGET GEO-LOCKED!</span>
+              <span class="lock-sub">WITHIN 15-METER MARGIN</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Continuous Live Telemetry HUD -->
+    <section class="telemetry-deck">
+      <!-- Main Distance Remaining Hero Card -->
+      <div class="hero-telemetry-card" id="hero-card">
+        <div class="hero-header">
+          <div class="telemetry-label-row">
+            <span class="pulse-indicator" id="pulse-indicator"></span>
+            <span class="telemetry-label">DISTANCE REMAINING TO LOCATION</span>
+          </div>
+          <span class="lock-tag" id="lock-tag">TRACKING</span>
+        </div>
+
+        <div class="hero-distance-row">
+          <span class="hero-distance-number" id="val-distance-big">24.5</span>
+          <span class="hero-distance-unit" id="val-distance-unit">METERS</span>
+        </div>
+
+        <!-- 15m Margin Progress / Delta Bar -->
+        <div class="margin-progress-wrapper">
+          <div class="margin-bar-labels">
+            <span id="margin-delta-text">9.5m outside 15m threshold</span>
+            <span class="margin-threshold-label">MARGIN: ±15.0m</span>
+          </div>
+          <div class="margin-bar-track">
+            <div class="margin-bar-fill" id="margin-bar-fill" style="width: 40%;"></div>
+            <div class="margin-marker-15m" title="15 Meter Threshold"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Geo-Lock Diagnostics Matrix (Continuous telemetry) -->
+      <div class="diagnostics-grid">
+        <!-- Card 1: Bearing & Heading -->
+        <div class="diag-card">
+          <span class="diag-title">BEARING TO SPOT</span>
+          <div class="diag-val-row">
+            <span class="diag-val-big" id="val-bearing">218°</span>
+            <span class="diag-val-sub" id="val-bearing-cardinal">SW</span>
+          </div>
+          <span class="diag-footer">FACING: <strong id="val-heading">045° (NE)</strong></span>
+        </div>
+
+        <!-- Card 2: Distance to 15m Boundary -->
+        <div class="diag-card" id="card-margin-delta">
+          <span class="diag-title">DIST TO 15m LOCK</span>
+          <div class="diag-val-row">
+            <span class="diag-val-big" id="val-margin-remaining">+9.5</span>
+            <span class="diag-val-sub">m</span>
+          </div>
+          <span class="diag-footer" id="val-margin-status">APPROACHING</span>
+        </div>
+
+        <!-- Card 3: Current Live Position -->
+        <div class="diag-card">
+          <span class="diag-title">CURRENT POSITION</span>
+          <div class="coords-mini" id="val-current-coords">
+            22.576820° N<br>88.427406° E
+          </div>
+          <span class="diag-footer">GPS FIX: <strong id="val-gps-acc">±4.5m</strong></span>
+        </div>
+
+        <!-- Card 4: Precision Offsets (North / East deltas in meters) -->
+        <div class="diag-card">
+          <span class="diag-title">POSITION DELTA</span>
+          <div class="delta-rows">
+            <div class="delta-line">
+              <span>Δ NORTH:</span> <strong id="val-delta-n">+23.7 m</strong>
+            </div>
+            <div class="delta-line">
+              <span>Δ EAST:</span> <strong id="val-delta-e">+0.0 m</strong>
+            </div>
+          </div>
+          <span class="diag-footer">STATUS: <strong id="val-vector-status">STABLE</strong></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Action & Test Deck -->
+    <footer class="hud-footer">
+      <button id="btn-sound-toggle" class="btn-hud">
+        <span id="sound-icon">🔊</span> AUDIO
+      </button>
+
+      <button id="btn-enable-sensors" class="btn-hud">
+        📱 COMPASS SENSOR
+      </button>
+
+      <button id="btn-toggle-sim" class="btn-hud active">
+        🧪 SIMULATOR
+      </button>
+    </footer>
+
+    <!-- Interactive Geo-Lock Test & Simulation Drawer -->
+    <section class="sim-drawer" id="sim-drawer">
+      <div class="drawer-header">
+        <span class="drawer-title">⚡ GEO-LOCK ERROR MARGIN TEST CONTROLS</span>
+        <button id="btn-close-sim" class="btn-hud-tiny">✕</button>
+      </div>
+
+      <div class="sim-presets-row">
+        <button class="btn-preset-anime highlight" data-preset="inside" title="Teleport inside 15m zone (6m away)">
+          🎯 INSIDE SPOT (6m) [LOCKED]
+        </button>
+        <button class="btn-preset-anime" data-preset="edge" title="Teleport to 14m (on the 15m edge)">
+          ⚠️ AT 15m EDGE (14m)
+        </button>
+        <button class="btn-preset-anime" data-preset="outside" title="Teleport to 24m (just outside)">
+          🚶 OUTSIDE (24m)
+        </button>
+        <button class="btn-preset-anime" data-preset="street" title="Teleport 110m away">
+          🏃 BLOCK (110m)
+        </button>
+        <button class="btn-preset-anime" data-preset="realgps" title="Switch to device real GPS sensor">
+          📍 REAL DEVICE GPS
+        </button>
+      </div>
+
+      <!-- Walk Step & Heading Controls -->
+      <div class="sim-walk-row">
+        <div class="dpad-group">
+          <span class="dpad-label">STEP TOWARD SPOT:</span>
+          <div class="dpad-mini">
+            <button class="btn-step" id="dpad-n">▲ N</button>
+            <div class="dpad-h-row">
+              <button class="btn-step" id="dpad-w">◀ W</button>
+              <button class="btn-step-size" id="dpad-step-size-btn"><span id="step-size-label">5m</span></button>
+              <button class="btn-step" id="dpad-e">E ▶</button>
+            </div>
+            <button class="btn-step" id="dpad-s">▼ S</button>
+          </div>
+        </div>
+
+        <div class="heading-group">
+          <div class="heading-label-line">
+            <span>DEVICE FACING:</span>
+            <strong id="sim-heading-val">045° (NE)</strong>
+          </div>
+          <input type="range" id="sim-heading-slider" min="0" max="359" value="45" class="hud-slider">
+          <small class="slider-hint">Rotate heading slider to verify needle stays locked on target!</small>
+        </div>
+      </div>
+    </section>
+
+    <!-- Modal: Edit Target & Error Margin -->
+    <div class="modal-backdrop" id="modal-target" style="display: none;">
+      <div class="modal-anime-card">
+        <div class="modal-header">
+          <h3>// TARGET GEO-COORDINATES</h3>
+          <button class="btn-hud-tiny" id="btn-modal-close">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="input-block">
+            <label>TARGET LATITUDE:</label>
+            <input type="number" step="0.000001" id="input-target-lat" value="22.593239">
+          </div>
+          <div class="input-block">
+            <label>TARGET LONGITUDE:</label>
+            <input type="number" step="0.000001" id="input-target-lng" value="88.431552">
+          </div>
+          <div class="input-block">
+            <label>GEO-LOCK MARGIN (METERS):</label>
+            <div class="margin-slider-wrap">
+              <input type="range" id="input-margin" min="5" max="50" value="15" step="1" class="hud-slider">
+              <span class="margin-slider-val" id="input-margin-val">15 m</span>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-hud" id="btn-target-cancel">CANCEL</button>
+          <button class="btn-hud btn-save" id="btn-target-save">LOCK TARGET 🔒</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="compass.js"></script>
+</body>
+</html>
