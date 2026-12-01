@@ -471,11 +471,11 @@
           <!-- Vertical Elevation Mini-Gauge -->
           <div class="vertical-gauge-container">
             <div class="v-gauge-track">
-              <div class="v-gauge-marker" id="v-gauge-marker" style="bottom: 60%;"></div>
+              <div class="v-gauge-marker" id="v-gauge-marker" style="bottom: 58%;"></div>
               <div class="v-gauge-center-line" title="Ground Level (0m)"></div>
             </div>
             <div class="v-gauge-readout">
-              <span id="val-rel-altitude">+3.0 m</span>
+              <span id="val-rel-altitude">+3.6 m</span>
               <small>REL TO GROUND</small>
             </div>
           </div>
@@ -485,6 +485,7 @@
         <div class="floor-footer">
           <div class="floor-meta-text">
             <span>RAW ALT: <strong id="val-raw-altitude">-- m</strong> (±<strong id="val-alt-acc">--</strong>)</span>
+            <span>DATUM: <strong id="val-alt-datum">AUTO</strong></span>
             <span>VERT SPEED: <strong id="val-vert-speed">0.0 m/s</strong></span>
             <span id="baro-readout" style="display: none;">BARO: <strong id="val-baro-pressure">-- hPa</strong></span>
           </div>
@@ -505,8 +506,8 @@
           </div>
           <div class="tuner-body">
             <div class="tuner-row">
-              <label>FLOOR HEIGHT (<span id="disp-param-height">3.0</span> m):</label>
-              <input type="range" id="param-floor-height" min="2.5" max="4.5" step="0.1" value="3.0" class="hud-slider">
+              <label>FLOOR HEIGHT (<span id="disp-param-height">3.6</span> m):</label>
+              <input type="range" id="param-floor-height" min="2.5" max="5.0" step="0.1" value="3.6" class="hud-slider">
             </div>
             <div class="tuner-row">
               <label>MOTION SENSITIVITY (<span id="disp-param-gain">1.2</span>x):</label>
@@ -644,7 +645,8 @@
               <span class="sensor-pill" id="stat-gps">WAIT</span>
             </div>
             <div class="sensor-kv"><span>Altitude (Z):</span> <strong id="live-gps-alt">--</strong></div>
-            <div class="sensor-kv"><span>Alt Accuracy:</span> <strong id="live-gps-alt-acc">--</strong></div>
+            <div class="sensor-kv"><span>Rel ΔZ (vs 1st):</span> <strong id="live-gps-rel">--</strong></div>
+            <div class="sensor-kv"><span>Datum / Alt Acc:</span> <strong id="live-gps-alt-acc">--</strong></div>
             <div class="sensor-kv"><span>Lat / Lng:</span> <strong id="live-gps-coords">--</strong></div>
             <div class="sensor-kv"><span>Horiz Acc / Spd:</span> <strong id="live-gps-acc">--</strong></div>
           </div>
@@ -789,7 +791,7 @@
     </div>
   </div>
 
-  <script src="compass.js?v=8.0"></script>
-  <script src="calibrate.js?v=8.0"></script>
+  <script src="compass.js?v=8.5"></script>
+  <script src="calibrate.js?v=8.5"></script>
 </body>
 </html>

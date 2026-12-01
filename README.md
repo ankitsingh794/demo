@@ -40,15 +40,15 @@ When walking inside the **10-meter circle** of the selected destination:
 
 A 100% dynamic, multi-sensor vertical tracking module that automatically switches floors in real time as you change physical position with your device:
 
-* **Default 1st Floor (`1F`) Anchoring**:
-  - Automatically fetches the user's initial altitude and anchors it as the **1st Floor (`1F` / $+3.0\text{m}$)**.
-  - Ground Floor is established as $Z_{\text{base}} = Z_{\text{current}} - 3.0\text{m}$.
-  - Walking down to Ground automatically lands at `G` ($0.0\text{m}$), and climbing up transitions to `2F` ($+6.0\text{m}$).
-* **1D Extended Kalman Filter (EKF)**:
-  - Fuses high-frequency vertical accelerometer motion with GPS altitude and barometric pressure.
-  - Dynamically weights measurement noise covariance ($R$) based on live GPS `altitudeAccuracy`, rejecting noise and indoor drift while preserving instant reaction to stair steps and elevator movement.
+* **Default 1st Floor (`1F`) Anchoring & Cross-Device Datum Calibration**:
+  - Calibrated default floor-to-floor spacing at **$3.6\text{m}$/floor** (verified across Ground Floor $\rightarrow$ 5th Floor multi-floor Android survey: $+0.0\text{m} \rightarrow +18.0\text{m}$).
+  - Stabilizes the initial per-device baseline over the first 4 GPS fixes and classifies floors strictly using **relative $\Delta Z$** (rejecting cross-device absolute offsets between Android **WGS84** ellipsoidal height e.g. `-31.8m` and iOS **MSL** orthometric height e.g. `+6m`–`+15m` per device).
+  - Automatically fetches initial altitude and anchors as **1st Floor (`1F` / $+3.6\text{m}$)** (`SET 1F` / `SET G` manual overrides available anytime).
+* **1D Extended Kalman Filter (EKF) + Outlier Spike Gate**:
+  - Fuses high-frequency vertical accelerometer motion with median-windowed GPS altitude and barometric pressure, plus a 3-fix sustained jump gate rejecting transient indoor multipath spikes.
+  - Dynamically weights measurement noise covariance ($R$) from native iOS `altitudeAccuracy` or conservative horizontal-derived uncertainty on Android Chrome where `altitudeAccuracy` is omitted, while evaluating GPS-only floor changes cleanly on iOS Safari before IMU permissions are granted.
 * **Elevation Enhancement Parameters (`⚙️ TUNE`)**:
-  - **Floor Clearance Height**: Adjustable from $2.5\text{m}$ to $4.5\text{m}$ (default $3.0\text{m}$).
+  - **Floor Clearance Height**: Adjustable from $2.5\text{m}$ to $5.0\text{m}$ (calibrated default **$3.6\text{m}$**).
   - **Motion Sensitivity Gain**: Multiplier from $0.5\times$ to $2.5\times$ (default $1.2\times$).
   - **Noise Filter Mode**: Toggle between Adaptive Kalman Filter, Medium Smoothing, or Raw Sensors.
   - **Quick Floor Anchors**: One-tap buttons `SET 1F` and `SET G` to re-anchor anytime.
@@ -58,7 +58,7 @@ A 100% dynamic, multi-sensor vertical tracking module that automatically switche
 * **Continuous GPS Fused Location Polling**:
   - Continuously queries GPS altitude (`maximumAge: 0`) every 2.5 seconds.
 * **Dynamic Audiovisual Feedback**:
-  - Hysteresis grid ($1.8\text{m}$ deadband) prevents boundary jitter.
+  - Proportional hysteresis deadband ($56\%$ of floor height, $\approx 2.02\text{m}$ at $3.6\text{m}$/floor) prevents boundary jitter.
   - Harmonic floor chime (`playFloorShift`) and neon anime glow (`.floor-shifted`) on floor changes.
 
 ---

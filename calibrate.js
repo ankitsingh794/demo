@@ -27,6 +27,8 @@ const CSV_COLUMNS = [
   'gps_accuracy_m',
   'gps_altitude_m',
   'gps_altitude_accuracy_m',
+  'gps_rel_alt_first_m',
+  'platform_datum',
   'gps_heading_deg',
   'gps_speed_mps',
   'baro_pressure_hpa',
@@ -78,6 +80,11 @@ const live = {
     accuracy: null,
     altitude: null,
     altitudeAccuracy: null,
+    firstAltitude: null,
+    relFromFirst: null,
+    datum: (/iPhone|iPad|iPod/i.test(navigator.userAgent || ''))
+      ? 'MSL (iOS)'
+      : ((/Android/i.test(navigator.userAgent || '')) ? 'WGS84 (Android)' : 'AUTO'),
     heading: null,
     speed: null,
     lastFixMs: null
@@ -139,7 +146,7 @@ function cacheCalDom() {
     'floor-preset-chips', 'cal-sample-rate', 'cal-floor-notes',
     'btn-cal-snapshot', 'btn-cal-burst', 'btn-cal-continuous',
     'cal-burst-progress', 'cal-burst-fill', 'cal-burst-text',
-    'cal-sensor-active-count', 'stat-gps', 'live-gps-alt', 'live-gps-alt-acc',
+    'cal-sensor-active-count', 'stat-gps', 'live-gps-alt', 'live-gps-rel', 'live-gps-alt-acc',
     'live-gps-coords', 'live-gps-acc', 'stat-baro', 'live-baro-hpa',
     'live-baro-alt', 'live-baro-delta', 'live-baro-api', 'stat-imu',
     'live-lin-acc', 'live-aup', 'live-gravity', 'live-gyro',
@@ -214,6 +221,12 @@ function initGeolocationSensor() {
     live.gps.accuracy = c.accuracy;
     live.gps.altitude = c.altitude;
     live.gps.altitudeAccuracy = c.altitudeAccuracy;
+    if (c.altitude !== null && !isNaN(c.altitude)) {
+      if (live.gps.firstAltitude === null) {
+        live.gps.firstAltitude = c.altitude;
+      }
+      live.gps.relFromFirst = c.altitude - live.gps.firstAltitude;
+    }
     live.gps.heading = c.heading;
     live.gps.speed = c.speed;
     live.gps.lastFixMs = Date.now();
@@ -541,7 +554,14 @@ function renderLiveTelemetry() {
 
   // GPS
   if (dom.liveGpsAlt) dom.liveGpsAlt.textContent = fmt(live.gps.altitude, 2, ' m');
-  if (dom.liveGpsAltAcc) dom.liveGpsAltAcc.textContent = fmt(live.gps.altitudeAccuracy, 1, ' m');
+  if (dom.liveGpsRel) {
+    const r = live.gps.relFromFirst;
+    dom.liveGpsRel.textContent = r !== null ? `${r >= 0 ? '+' : ''}${r.toFixed(2)} m` : '--';
+  }
+  if (dom.liveGpsAltAcc) {
+    const accStr = fmt(live.gps.altitudeAccuracy, 1, ' m');
+    dom.liveGpsAltAcc.textContent = `${live.gps.datum} / ${accStr}`;
+  }
   if (dom.liveGpsCoords) {
     dom.liveGpsCoords.textContent = live.gps.lat !== null
       ? `${live.gps.lat.toFixed(6)}, ${live.gps.lng.toFixed(6)}`
@@ -646,6 +666,8 @@ function buildSampleRow(captureMode) {
     gps_accuracy_m: round(live.gps.accuracy, 2),
     gps_altitude_m: round(live.gps.altitude, 3),
     gps_altitude_accuracy_m: round(live.gps.altitudeAccuracy, 3),
+    gps_rel_alt_first_m: round(live.gps.relFromFirst, 3),
+    platform_datum: live.gps.datum,
     gps_heading_deg: round(live.gps.heading, 2),
     gps_speed_mps: round(live.gps.speed, 3),
     baro_pressure_hpa: round(live.baro.pressureHpa, 4),

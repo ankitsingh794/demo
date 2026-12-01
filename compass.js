@@ -105,7 +105,7 @@ class ElevationKalmanFilter {
   }
 
   update(measuredZ, accuracy = 4.0) {
-    const R = Math.max(0.8, accuracy * accuracy * 0.2);
+    const R = Math.max(0.8, accuracy * accuracy * 0.12);
     const y = measuredZ - this.z;
     const S = this.p11 + R;
     const K_z = this.p11 / S;
@@ -114,10 +114,10 @@ class ElevationKalmanFilter {
     this.z += K_z * y;
     this.v += K_v * y;
 
-    const p11_new = this.p11 * (1 - K_z);
+    const p11_new = Math.max(0.25, this.p11 * (1 - K_z));
     const p12_new = this.p12 * (1 - K_z);
     const p21_new = this.p21 - K_v * this.p11;
-    const p22_new = this.p22 - K_v * this.p12;
+    const p22_new = Math.max(0.05, this.p22 - K_v * this.p12);
 
     this.p11 = p11_new;
     this.p12 = p12_new;
@@ -163,32 +163,42 @@ const state = {
   isSimulatingHold: false,   // Can be toggled with TEST HOLD button
   lastFrameTimestamp: null,
 
-  // Vertical Z-Axis & Dynamic Floor Tracking State (Defaulted to 1st Floor as requested)
+  // Vertical Z-Axis & Dynamic Floor Tracking State (Calibrated: 3.6m/floor from real multi-floor survey)
   floorState: {
     startingFloor: 1,           // Stated as 1st Floor by default!
-    floorHeightMeters: 3.0,     // 3.0 meters per floor standard
-    baselineAltitude: null,    // ground level reference altitude (m)
-    rawAltitude: null,         // current GPS altitude above sea level (m)
-    altitudeAccuracy: null,    // GPS vertical accuracy (m)
-    relativeAltitude: 3.0,     // 3.0m relative to ground (on 1F)
-    currentFloor: 1,           // 1 = 1F (1st Floor) by default!
+    floorHeightMeters: 3.6,     // 3.6m calibrated floor-to-floor height (0->18m over 5 floors)
+    baselineAltitude: null,     // per-device stabilized ground level reference altitude (m)
+    rawAltitude: null,          // current GPS altitude in device datum (m)
+    altitudeAccuracy: null,     // GPS vertical accuracy (m)
+    altitudeReportedAcc: false, // true when OS provides native altitudeAccuracy (iOS), false when derived (Android)
+    relativeAltitude: 3.6,      // 3.6m relative to ground (on 1F)
+    currentFloor: 1,            // 1 = 1F (1st Floor) by default!
     prevFloor: 1,
-    verticalVelocity: 0.0,     // m/s
-    verticalTrend: 'STABLE',   // 'ASCENDING', 'DESCENDING', 'STABLE'
-    baroPressure: null,        // atmospheric pressure in hPa
+    verticalVelocity: 0.0,      // m/s
+    verticalTrend: 'STABLE',    // 'ASCENDING', 'DESCENDING', 'STABLE'
+    baroPressure: null,         // atmospheric pressure in hPa
     baselineBaro: null,
     // Enhancement Parameters
-    motionGain: 1.2,           // sensitivity multiplier 0.5x - 2.5x
-    filterMode: 'high',        // 'high' (Kalman), 'medium', 'raw'
+    motionGain: 1.2,            // sensitivity multiplier 0.5x - 2.5x
+    filterMode: 'high',         // 'high' (Kalman), 'medium', 'raw'
     // Inertial / Motion Sensor state
     gravityLP: { x: 0, y: 0, z: 9.81 },
-    inertialZ: 3.0,            // integrated vertical distance from device motion (starts at 3.0m)
+    inertialZ: 3.6,             // integrated vertical distance from device motion (starts at 3.6m)
     lastMotionTimestamp: null,
     stepCount: 0,
     lastStepTime: 0,
     smoothedGpsAltitude: null,
+    gpsAltHistory: [],          // rolling 5-sample median window
+    baselineSamples: [],        // first 4 fixes to stabilize cold iOS/Android initial offset
+    baselineStabilized: false,
+    manualAnchor: false,
+    outlierStreak: 0,
+    lastGpsAltTime: null,
+    datumLabel: (typeof navigator !== 'undefined' && /iPhone|iPad|iPod/i.test(navigator.userAgent || ''))
+      ? 'MSL (iOS)'
+      : ((typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '')) ? 'WGS84 (Android)' : 'AUTO REL ΔZ'),
     fusionMode: '⚡ KALMAN FUSION',
-    kf: new ElevationKalmanFilter(3.0)
+    kf: new ElevationKalmanFilter(3.6)
   },
 
   // Live Navigation Metrics
@@ -244,7 +254,7 @@ function cacheElements() {
     // Z-Axis Floor elements
     'floor-card', 'floor-trend-icon', 'floor-trend-badge', 'val-floor-number',
     'val-floor-name', 'floor-base-tag', 'v-gauge-marker', 'val-rel-altitude', 'val-raw-altitude',
-    'val-alt-acc', 'val-vert-speed', 'baro-readout', 'val-baro-pressure',
+    'val-alt-acc', 'val-alt-datum', 'val-vert-speed', 'baro-readout', 'val-baro-pressure',
     'floor-fusion-badge', 'btn-anchor-1f', 'btn-floor-calibrate',
     'btn-floor-tune-toggle', 'floor-tuner-drawer', 'btn-tuner-close',
     'param-floor-height', 'disp-param-height', 'param-motion-gain',
@@ -925,12 +935,19 @@ function renderFloorTelemetry() {
     el.valRelAltitude.textContent = `${sign}${fs.relativeAltitude.toFixed(1)} m`;
   }
 
-  // Raw altitude & vertical accuracy
+  // Raw altitude, datum & vertical accuracy
   if (el.valRawAltitude) {
     el.valRawAltitude.textContent = fs.rawAltitude !== null ? `${fs.rawAltitude.toFixed(1)} m` : '-- m';
   }
   if (el.valAltAcc) {
-    el.valAltAcc.textContent = fs.altitudeAccuracy !== null ? `${fs.altitudeAccuracy.toFixed(1)}m` : '--';
+    if (fs.altitudeAccuracy !== null) {
+      el.valAltAcc.textContent = `${fs.altitudeAccuracy.toFixed(1)}m${fs.altitudeReportedAcc ? '' : ' est'}`;
+    } else {
+      el.valAltAcc.textContent = '--';
+    }
+  }
+  if (el.valAltDatum) {
+    el.valAltDatum.textContent = fs.datumLabel;
   }
 
   // Vertical trend indicator (badge & icon)
@@ -951,11 +968,11 @@ function renderFloorTelemetry() {
   }
 
   // Vertical gauge marker
-  // Baseline is middle (50%). Range is ±15 meters (±5 floors)
+  // Baseline is middle (50%). Range is ±20 meters (covers Basement through 5F+ at 3.6m/floor)
   if (el.vGaugeMarker) {
-    const clampedRel = Math.max(-15, Math.min(15, fs.relativeAltitude));
-    // -15m -> 5%, 0m -> 50%, +15m -> 95%
-    const pct = 50 + (clampedRel / 15) * 45;
+    const clampedRel = Math.max(-20, Math.min(20, fs.relativeAltitude));
+    // -20m -> 5%, 0m -> 50%, +20m -> 95%
+    const pct = 50 + (clampedRel / 20) * 45;
     el.vGaugeMarker.style.bottom = `${pct.toFixed(1)}%`;
   }
 
@@ -1155,6 +1172,152 @@ function initRealGeolocation() {
   );
 }
 
+/**
+ * Computes statistical median of a numeric array without mutating input.
+ */
+function computeMedian(values) {
+  if (!values || values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/**
+ * Shared dynamic floor classifier with proportional hysteresis.
+ * Called from both GPS altitude updates (so iOS Safari works before IMU permission)
+ * and high-rate DeviceMotion fusion updates.
+ */
+function updateFloorFromElevation(fusedRelAlt, aUp = 0) {
+  const fs = state.floorState;
+  fs.relativeAltitude = fusedRelAlt;
+
+  // Dynamic vertical trend
+  if (fs.verticalVelocity > 0.15 || aUp > 0.3) {
+    fs.verticalTrend = 'ASCENDING';
+  } else if (fs.verticalVelocity < -0.15 || aUp < -0.3) {
+    fs.verticalTrend = 'DESCENDING';
+  } else {
+    fs.verticalTrend = 'STABLE';
+  }
+
+  // Floor calculation with proportional hysteresis (~56% of floor height, e.g. ±2.02m at 3.6m/floor)
+  const curF = fs.currentFloor;
+  const floorHeight = fs.floorHeightMeters || 3.6;
+  const hysteresis = Math.max(1.5, floorHeight * 0.56);
+
+  let targetF = curF;
+  if (fusedRelAlt >= (curF * floorHeight + hysteresis) || fusedRelAlt <= (curF * floorHeight - hysteresis)) {
+    targetF = Math.round(fusedRelAlt / floorHeight);
+  }
+
+  if (targetF !== fs.currentFloor) {
+    const isUp = targetF > fs.currentFloor;
+    fs.prevFloor = fs.currentFloor;
+    fs.currentFloor = targetF;
+
+    if (typeof audio !== 'undefined' && audio) {
+      audio.init();
+      audio.playFloorShift(isUp);
+    }
+
+    if (el.valFloorNumber) {
+      el.valFloorNumber.classList.remove('floor-shifted');
+      void el.valFloorNumber.offsetWidth; // Force reflow
+      el.valFloorNumber.classList.add('floor-shifted');
+    }
+  }
+
+  renderFloorTelemetry();
+}
+
+/**
+ * Processes a raw GPS altitude fix across Android (WGS84, null altAcc) and iOS (MSL,
+ * per-device 6m-15m cold offset), using median outlier gating + initial multi-fix stabilization.
+ */
+function processGpsAltitudeSample(rawAlt, reportedAltAcc, horizAcc, nowMs = Date.now()) {
+  if (rawAlt === null || rawAlt === undefined || isNaN(rawAlt)) return;
+
+  const fs = state.floorState;
+  fs.rawAltitude = rawAlt;
+
+  const hasNativeAltAcc = reportedAltAcc !== null && reportedAltAcc !== undefined && !isNaN(reportedAltAcc) && reportedAltAcc > 0;
+  fs.altitudeReportedAcc = hasNativeAltAcc;
+  // iOS reports vertical altitudeAccuracy natively; Android Chrome leaves it null, so scale conservatively from horizontal gpsAccuracy
+  const effectiveAltAcc = hasNativeAltAcc
+    ? Math.max(2.5, reportedAltAcc)
+    : Math.max(3.5, (horizAcc || 8.0) * 0.45);
+  fs.altitudeAccuracy = effectiveAltAcc;
+
+  // Reject transient multipath glitches (e.g. single-sample -13.8m -> -24.5m jump) unless sustained for 3 consecutive fixes
+  const spikeLimit = Math.max(5.5, (fs.floorHeightMeters || 3.6) * 1.5);
+  if (fs.gpsAltHistory.length >= 3) {
+    const prevMed = computeMedian(fs.gpsAltHistory);
+    if (Math.abs(rawAlt - prevMed) > spikeLimit) {
+      fs.outlierStreak++;
+      if (fs.outlierStreak < 3) {
+        renderFloorTelemetry();
+        return;
+      }
+      // 3 consecutive fixes agree on a sustained jump (e.g. fast elevator): reset rolling window to new level
+      fs.gpsAltHistory = [];
+      fs.smoothedGpsAltitude = null;
+    }
+  }
+  fs.outlierStreak = 0;
+
+  // Update 5-sample median window
+  fs.gpsAltHistory.push(rawAlt);
+  if (fs.gpsAltHistory.length > 5) fs.gpsAltHistory.shift();
+  const windowMedian = computeMedian(fs.gpsAltHistory);
+
+  const prevSmoothed = fs.smoothedGpsAltitude;
+  if (fs.smoothedGpsAltitude === null) {
+    fs.smoothedGpsAltitude = windowMedian;
+  } else {
+    fs.smoothedGpsAltitude = 0.65 * fs.smoothedGpsAltitude + 0.35 * windowMedian;
+  }
+
+  // Stabilize initial per-device baseline over first 4 fixes (handles iOS cold 6m..15m bias & WGS84 vs MSL offsets)
+  if (!fs.manualAnchor && !fs.baselineStabilized) {
+    fs.baselineSamples.push(windowMedian);
+    const baseMed = computeMedian(fs.baselineSamples);
+    const targetRelZ = fs.floorHeightMeters * fs.startingFloor;
+    fs.baselineAltitude = baseMed - targetRelZ;
+    if (fs.kf) fs.kf.reset(targetRelZ);
+    fs.inertialZ = targetRelZ;
+    if (fs.baselineSamples.length >= 4) {
+      fs.baselineStabilized = true;
+    }
+  } else if (fs.baselineAltitude === null) {
+    fs.baselineAltitude = fs.smoothedGpsAltitude - (fs.floorHeightMeters * fs.startingFloor);
+  }
+
+  // GPS-only process noise & vertical velocity fallback when DeviceMotion is inactive (e.g. iOS before granting motion permission)
+  const imuInactive = !fs.lastMotionTimestamp || (nowMs - fs.lastMotionTimestamp > 1500);
+  if (imuInactive && fs.lastGpsAltTime !== null) {
+    const dtSec = Math.max(0.5, (nowMs - fs.lastGpsAltTime) / 1000);
+    if (fs.kf) {
+      fs.kf.p11 = Math.min(4.0, fs.kf.p11 + Math.min(2.5, dtSec * 0.65));
+    }
+    if (prevSmoothed !== null && dtSec <= 10) {
+      fs.verticalVelocity = Math.max(-3.0, Math.min(3.0, (fs.smoothedGpsAltitude - prevSmoothed) / dtSec));
+    }
+  }
+  fs.lastGpsAltTime = nowMs;
+
+  // Kalman measurement update & immediate floor evaluation (works on both iOS & Android even without IMU)
+  const measuredRelZ = fs.smoothedGpsAltitude - fs.baselineAltitude;
+  if (fs.kf && fs.filterMode !== 'raw') {
+    fs.kf.update(measuredRelZ, effectiveAltAcc);
+  }
+
+  if (imuInactive || fs.filterMode === 'raw') {
+    const fusedRel = (fs.kf && fs.filterMode !== 'raw') ? fs.kf.z : measuredRelZ;
+    fs.fusionMode = fs.filterMode === 'raw' ? '🛰️ GPS ALTITUDE' : '🛰️ GPS + KALMAN ΔZ';
+    updateFloorFromElevation(fusedRel, 0);
+  }
+}
+
 function onGpsSuccess(position) {
   state.hasGpsFix = true;
   state.currentLat = position.coords.latitude;
@@ -1165,34 +1328,12 @@ function onGpsSuccess(position) {
     state.heading = position.coords.heading;
   }
 
-  // Z-Axis Elevation & Kalman Floor fusion
-  if (position.coords.altitude !== null && !isNaN(position.coords.altitude)) {
-    const rawAlt = position.coords.altitude;
-    state.floorState.rawAltitude = rawAlt;
-    state.floorState.altitudeAccuracy = (position.coords.altitudeAccuracy !== null && !isNaN(position.coords.altitudeAccuracy))
-      ? position.coords.altitudeAccuracy
-      : 3.0;
-
-    // Smoothed GPS altitude (EMA)
-    if (state.floorState.smoothedGpsAltitude === null) {
-      state.floorState.smoothedGpsAltitude = rawAlt;
-    } else {
-      state.floorState.smoothedGpsAltitude = 0.75 * state.floorState.smoothedGpsAltitude + 0.25 * rawAlt;
-    }
-
-    // Anchor current altitude as 1st floor (ground baseline is 1 floor below)
-    if (state.floorState.baselineAltitude === null) {
-      state.floorState.baselineAltitude = state.floorState.smoothedGpsAltitude - (state.floorState.floorHeightMeters * state.floorState.startingFloor);
-    }
-
-    // Kalman measurement update
-    if (state.floorState.baselineAltitude !== null) {
-      const measuredRelZ = state.floorState.smoothedGpsAltitude - state.floorState.baselineAltitude;
-      if (state.floorState.kf && state.floorState.filterMode !== 'raw') {
-        state.floorState.kf.update(measuredRelZ, state.floorState.altitudeAccuracy || 3.5);
-      }
-    }
-  }
+  // Z-Axis Elevation & cross-device datum-agnostic Kalman Floor fusion
+  processGpsAltitudeSample(
+    position.coords.altitude,
+    position.coords.altitudeAccuracy,
+    state.gpsAccuracy
+  );
 
   if (!state.isArrived && el.lockStateText) {
     el.lockStateText.textContent = `GPS LOCKED (±${Math.round(state.gpsAccuracy)}m)`;
@@ -1206,15 +1347,20 @@ function onGpsSuccess(position) {
  * @param {number} targetFloor - 1 for 1st Floor, 0 for Ground Floor, etc.
  */
 function anchorToFloor(targetFloor = 1) {
-  audio.init();
-  audio.playLockTone();
+  if (typeof audio !== 'undefined' && audio) {
+    audio.init();
+    audio.playLockTone();
+  }
 
   const fs = state.floorState;
   fs.startingFloor = targetFloor;
   fs.currentFloor = targetFloor;
   fs.prevFloor = targetFloor;
+  fs.manualAnchor = true;
+  fs.baselineStabilized = true;
+  fs.outlierStreak = 0;
 
-  // Expected relative altitude for targetFloor (e.g. 1F = +3.0m, G = 0.0m)
+  // Expected relative altitude for targetFloor (e.g. 1F = +3.6m, G = 0.0m)
   const targetRelZ = targetFloor * fs.floorHeightMeters;
   fs.relativeAltitude = targetRelZ;
   fs.inertialZ = targetRelZ;
@@ -1392,46 +1538,8 @@ function handleDeviceMotion(event) {
 
   fs.relativeAltitude = fusedRelAlt;
 
-  // 8. Dynamic Vertical Trend
-  if (fs.verticalVelocity > 0.15 || aUp > 0.3) {
-    fs.verticalTrend = 'ASCENDING';
-  } else if (fs.verticalVelocity < -0.15 || aUp < -0.3) {
-    fs.verticalTrend = 'DESCENDING';
-  } else {
-    fs.verticalTrend = 'STABLE';
-  }
-
-  // 9. Floor calculation with Hysteresis (prevents floor flickering near boundary)
-  const curF = fs.currentFloor;
-  const floorHeight = fs.floorHeightMeters; // default 3.0m
-
-  // To move UP to curF + 1: fusedRelAlt must exceed curF * floorHeight + 1.8m
-  // To move DOWN to curF - 1: fusedRelAlt must drop below curF * floorHeight - 1.8m
-  let targetF = curF;
-  if (fusedRelAlt >= (curF * floorHeight + 1.8)) {
-    targetF = Math.round(fusedRelAlt / floorHeight);
-  } else if (fusedRelAlt <= (curF * floorHeight - 1.8)) {
-    targetF = Math.round(fusedRelAlt / floorHeight);
-  }
-
-  if (targetF !== fs.currentFloor) {
-    const isUp = targetF > fs.currentFloor;
-    fs.prevFloor = fs.currentFloor;
-    fs.currentFloor = targetF;
-
-    // Trigger audio floor transition chime!
-    audio.init();
-    audio.playFloorShift(isUp);
-
-    // Trigger visual anime floor shift pulse
-    if (el.valFloorNumber) {
-      el.valFloorNumber.classList.remove('floor-shifted');
-      void el.valFloorNumber.offsetWidth; // Force reflow
-      el.valFloorNumber.classList.add('floor-shifted');
-    }
-  }
-
-  renderFloorTelemetry();
+  // 8 & 9. Shared Dynamic Vertical Trend & Proportional Hysteresis Floor Shift
+  updateFloorFromElevation(fusedRelAlt, aUp);
 }
 
 function requestSensorPermissions() {
