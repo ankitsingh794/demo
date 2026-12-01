@@ -15,6 +15,7 @@ Switch instantly between saved locations with one tap:
 5. 📍 **College 2**: `22.575548° N, 88.428161° E`
 6. 📍 **College 3**: `22.576110° N, 88.427554° E`
 7. 📍 **College 4**: `22.575888° N, 88.428034° E`
+* **Custom Saved Destinations (`localStorage`)**: Tap **`+ ADD`** to paste single or multi-line coordinates in `lat,lng` format (e.g. `22.575905,88.427969`), with optional name/prefix. Added locations persist in browser `localStorage` as clickable destination pills with individual delete (`✕`) controls.
 * **Geo-Lock Error Margin**: Default `10.0 meters` with instant 1-tap quick-select buttons (`2m`, `4m`, `6m`, `8m`, `10m`, `12m`, `14m`, `16m`, `18m`, `20m`) on the HUD and in the `CUSTOM` modal.
 
 ---

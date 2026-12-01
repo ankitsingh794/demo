@@ -292,6 +292,60 @@ body.anime-body {
   color: #000000;
 }
 
+.btn-add-dest {
+  border-color: var(--neon-green);
+  color: var(--neon-green);
+  background: rgba(0, 255, 157, 0.12);
+}
+
+.btn-add-dest:hover {
+  background: var(--neon-green);
+  color: #000000;
+}
+
+/* Dynamically Added LocalStorage Destinations */
+.dest-saved-grid {
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 5px;
+}
+
+.dest-pill-saved {
+  position: relative;
+  border-color: rgba(0, 255, 157, 0.3);
+  padding-right: 18px;
+}
+
+.dest-pill-saved:hover {
+  border-color: var(--neon-green);
+  background: rgba(0, 255, 157, 0.12);
+}
+
+.dest-pill-saved.active {
+  border-color: var(--neon-green);
+  background: rgba(0, 255, 157, 0.2);
+  box-shadow: 0 0 10px rgba(0, 255, 157, 0.4);
+}
+
+.dest-remove-btn {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 0.62rem;
+  line-height: 1;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 2px 3px;
+  border-radius: 3px;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.dest-remove-btn:hover {
+  color: var(--neon-magenta);
+  background: rgba(255, 0, 127, 0.18);
+}
+
 /* ==========================================================================
    Compass Stage & Sphere Transformation
    ========================================================================== */
@@ -1415,20 +1469,77 @@ body.anime-body {
   color: var(--text-secondary);
 }
 
-.input-block input[type="number"] {
+.input-block input[type="number"],
+.hud-text-input,
+.hud-textarea {
   font-family: var(--font-mono);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   background: rgba(4, 8, 16, 0.8);
   border: 1px solid rgba(0, 242, 254, 0.4);
   color: #ffffff;
   border-radius: 8px;
   padding: 7px 10px;
   outline: none;
+  width: 100%;
 }
 
-.input-block input[type="number"]:focus {
+.hud-textarea {
+  resize: vertical;
+  min-height: 84px;
+  line-height: 1.4;
+}
+
+.input-block input[type="number"]:focus,
+.hud-text-input:focus,
+.hud-textarea:focus {
   border-color: var(--neon-cyan);
   box-shadow: 0 0 10px rgba(0, 242, 254, 0.4);
+}
+
+.input-hint-text {
+  font-family: var(--font-data);
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.input-hint-text code {
+  color: var(--neon-cyan);
+  font-family: var(--font-mono);
+}
+
+.add-dest-error {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: #ff6b9d;
+  background: rgba(255, 0, 127, 0.12);
+  border: 1px solid rgba(255, 0, 127, 0.45);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+
+.modal-footer-between {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-footer-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.btn-danger-tiny {
+  border-color: rgba(255, 0, 127, 0.5);
+  color: #ff6b9d;
+  padding: 6px 8px;
+  font-size: 0.62rem;
+}
+
+.btn-danger-tiny:hover {
+  background: rgba(255, 0, 127, 0.25);
+  border-color: var(--neon-magenta);
+  color: #ffffff;
 }
 
 .margin-slider-wrap {

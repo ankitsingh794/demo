@@ -127,6 +127,14 @@ class ElevationKalmanFilter {
 }
 
 // ============================================================================
+// LocalStorage Keys
+// ============================================================================
+const STORAGE_KEYS = {
+  SAVED_DESTINATIONS: 'aetherlock_saved_destinations_v1',
+  ACTIVE_DEST: 'aetherlock_active_dest_v1'
+};
+
+// ============================================================================
 // State Configuration
 // ============================================================================
 const state = {
@@ -136,6 +144,7 @@ const state = {
   targetLat: 22.5927222,
   targetLng: 88.4312336,
   errorMarginMeters: 10.0, // 10.0 meters geo-lock threshold
+  savedDestinations: [],   // User-added destinations persisted in localStorage
 
   // Real Hardware GPS State
   hasGpsFix: false,
@@ -220,9 +229,11 @@ function cacheElements() {
     'val-gps-acc', 'val-delta-n', 'val-delta-e', 'val-vector-status', 'btn-sound-toggle',
     'sound-icon', 'btn-enable-sensors', 'btn-refresh-gps', 'btn-test-hold',
     'dest-college', 'dest-apt1', 'dest-apt2', 'dest-college1', 'dest-college2',
-    'dest-college3', 'dest-college4', 'btn-edit-target', 'modal-target',
-    'btn-modal-close', 'btn-target-cancel', 'btn-target-save', 'input-target-lat',
-    'input-target-lng', 'input-margin', 'input-margin-val',
+    'dest-college3', 'dest-college4', 'dest-saved-grid', 'btn-add-dest', 'btn-edit-target',
+    'modal-target', 'btn-modal-close', 'btn-target-cancel', 'btn-target-save',
+    'input-target-lat', 'input-target-lng', 'input-margin', 'input-margin-val',
+    'modal-add-dest', 'btn-add-modal-close', 'input-add-name', 'input-add-coords',
+    'add-dest-error', 'btn-clear-saved', 'btn-add-dest-cancel', 'btn-add-dest-save',
     // Sphere transformation elements
     'sphere-overlay', 'sphere-svg', 'sphere-mana-circle', 'sphere-liquid-rect',
     'sphere-wave-crest', 'sphere-outer-arc', 'sphere-val-pct', 'sphere-val-time',
@@ -465,16 +476,201 @@ class ManaCanvas {
 let mana = null;
 
 // ============================================================================
+// LocalStorage Saved Destinations Manager
+// ============================================================================
+function loadSavedDestinations() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.SAVED_DESTINATIONS);
+    if (!raw) {
+      state.savedDestinations = [];
+      return;
+    }
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      state.savedDestinations = parsed.filter(d =>
+        d && typeof d.id === 'string' && typeof d.name === 'string' &&
+        typeof d.lat === 'number' && !isNaN(d.lat) &&
+        typeof d.lng === 'number' && !isNaN(d.lng)
+      );
+    } else {
+      state.savedDestinations = [];
+    }
+  } catch (e) {
+    console.warn('Could not load saved destinations from localStorage:', e);
+    state.savedDestinations = [];
+  }
+}
+
+function persistSavedDestinations() {
+  try {
+    localStorage.setItem(STORAGE_KEYS.SAVED_DESTINATIONS, JSON.stringify(state.savedDestinations));
+  } catch (e) {
+    console.warn('Could not save destinations to localStorage:', e);
+  }
+}
+
+function renderSavedDestinations() {
+  const grid = el.destSavedGrid;
+  if (!grid) return;
+
+  grid.innerHTML = '';
+
+  if (el.btnClearSaved) {
+    el.btnClearSaved.style.display = state.savedDestinations.length > 0 ? 'inline-flex' : 'none';
+  }
+
+  if (state.savedDestinations.length === 0) {
+    grid.style.display = 'none';
+    return;
+  }
+
+  grid.style.display = 'grid';
+
+  state.savedDestinations.forEach(dest => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dest-pill dest-pill-compact dest-pill-saved';
+    if (state.activeDestId === dest.id) {
+      btn.classList.add('active');
+    }
+    btn.setAttribute('data-dest', dest.id);
+    btn.title = `${dest.name} (${dest.lat.toFixed(6)}, ${dest.lng.toFixed(6)})`;
+
+    const icon = document.createElement('span');
+    icon.className = 'dest-icon';
+    icon.textContent = '📌';
+
+    const meta = document.createElement('span');
+    meta.className = 'dest-meta';
+
+    const strong = document.createElement('strong');
+    strong.textContent = dest.name;
+
+    const small = document.createElement('small');
+    small.textContent = `${dest.lat.toFixed(4)}, ${dest.lng.toFixed(4)}`;
+
+    meta.appendChild(strong);
+    meta.appendChild(small);
+
+    const removeBtn = document.createElement('span');
+    removeBtn.className = 'dest-remove-btn';
+    removeBtn.setAttribute('data-remove-dest', dest.id);
+    removeBtn.setAttribute('role', 'button');
+    removeBtn.setAttribute('aria-label', `Remove ${dest.name}`);
+    removeBtn.title = `Remove ${dest.name}`;
+    removeBtn.textContent = '✕';
+
+    btn.appendChild(icon);
+    btn.appendChild(meta);
+    btn.appendChild(removeBtn);
+    grid.appendChild(btn);
+  });
+}
+
+/**
+ * Parses one or more coordinate lines in formats like:
+ * - "22.575905,88.427969"
+ * - "22.575905, 88.427969"
+ * - "Lab: 22.575905, 88.427969"
+ * - "22.575905, 88.427969, Lab"
+ */
+function parseCoordinateEntries(rawText, namePrefix) {
+  const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (lines.length === 0) {
+    return { entries: [], error: 'Please enter at least one lat,lng coordinate.' };
+  }
+
+  const baseCount = state.savedDestinations.length;
+  const cleanPrefix = (namePrefix || '').trim();
+  const entries = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    let inlineName = null;
+    let coordPart = line;
+
+    // Support optional "Name: lat,lng"
+    const colonIdx = line.indexOf(':');
+    if (colonIdx !== -1) {
+      inlineName = line.slice(0, colonIdx).trim();
+      coordPart = line.slice(colonIdx + 1).trim();
+    }
+
+    // Split by comma (or whitespace if no comma)
+    const parts = coordPart.includes(',')
+      ? coordPart.split(',').map(p => p.trim()).filter(Boolean)
+      : coordPart.split(/\s+/).map(p => p.trim()).filter(Boolean);
+
+    if (parts.length < 2) {
+      return { entries: [], error: `Line ${i + 1} is invalid ("${line}"). Expected format: lat,lng` };
+    }
+
+    const lat = parseFloat(parts[0]);
+    const lng = parseFloat(parts[1]);
+
+    if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      return { entries: [], error: `Line ${i + 1} has out-of-range coordinates ("${line}").` };
+    }
+
+    if (!inlineName && parts.length >= 3) {
+      inlineName = parts.slice(2).join(' ').trim();
+    }
+
+    let finalName;
+    if (inlineName) {
+      finalName = inlineName;
+    } else if (cleanPrefix) {
+      finalName = lines.length > 1 ? `${cleanPrefix} ${i + 1}` : cleanPrefix;
+    } else {
+      finalName = `Saved ${baseCount + i + 1}`;
+    }
+
+    entries.push({
+      id: `saved_${Date.now()}_${i}_${Math.floor(Math.random() * 1000)}`,
+      name: finalName,
+      lat,
+      lng
+    });
+  }
+
+  return { entries, error: null };
+}
+
+function removeSavedDestination(destId) {
+  const idx = state.savedDestinations.findIndex(d => d.id === destId);
+  if (idx === -1) return;
+
+  state.savedDestinations.splice(idx, 1);
+  persistSavedDestinations();
+  renderSavedDestinations();
+
+  audio.init();
+  audio.playBlip();
+
+  if (state.activeDestId === destId) {
+    if (state.savedDestinations.length > 0) {
+      selectDestination(state.savedDestinations[0].id);
+    } else {
+      selectDestination('apt_2');
+    }
+  }
+}
+
+// ============================================================================
 // Destination Switching Logic
 // ============================================================================
 function selectDestination(destKey) {
-  const dest = DESTINATIONS[destKey];
+  const dest = DESTINATIONS[destKey] || state.savedDestinations.find(d => d.id === destKey);
   if (!dest) return;
 
   state.activeDestId = destKey;
   state.targetName = dest.name;
   state.targetLat = dest.lat;
   state.targetLng = dest.lng;
+
+  try {
+    localStorage.setItem(STORAGE_KEYS.ACTIVE_DEST, destKey);
+  } catch (e) {}
 
   // Reset sphere hold state when switching targets
   state.holdSeconds = 0.0;
@@ -1300,13 +1496,95 @@ function initBarometer() {
 // Event Listeners
 // ============================================================================
 function initEventListeners() {
-  // Destination pills
-  document.querySelectorAll('.dest-pill').forEach(pill => {
-    pill.addEventListener('click', () => {
-      const destKey = pill.getAttribute('data-dest');
-      selectDestination(destKey);
+  // Destination pills (event delegation supports static + dynamically added localStorage pills)
+  const destBox = document.querySelector('.dest-switcher-box');
+  if (destBox) {
+    destBox.addEventListener('click', e => {
+      const removeBtn = e.target.closest('.dest-remove-btn');
+      if (removeBtn) {
+        e.stopPropagation();
+        const removeId = removeBtn.getAttribute('data-remove-dest');
+        if (removeId) removeSavedDestination(removeId);
+        return;
+      }
+
+      const pill = e.target.closest('.dest-pill');
+      if (pill) {
+        const destKey = pill.getAttribute('data-dest');
+        if (destKey) selectDestination(destKey);
+      }
     });
-  });
+  }
+
+  // Add Destinations Modal (+ ADD -> localStorage)
+  if (el.btnAddDest) {
+    el.btnAddDest.addEventListener('click', () => {
+      audio.init();
+      audio.playBlip();
+      if (el.addDestError) {
+        el.addDestError.style.display = 'none';
+        el.addDestError.textContent = '';
+      }
+      if (el.btnClearSaved) {
+        el.btnClearSaved.style.display = state.savedDestinations.length > 0 ? 'inline-flex' : 'none';
+      }
+      if (el.modalAddDest) el.modalAddDest.style.display = 'flex';
+      if (el.inputAddCoords) el.inputAddCoords.focus();
+    });
+  }
+
+  const closeAddModal = () => {
+    if (el.modalAddDest) el.modalAddDest.style.display = 'none';
+  };
+  if (el.btnAddModalClose) el.btnAddModalClose.addEventListener('click', closeAddModal);
+  if (el.btnAddDestCancel) el.btnAddDestCancel.addEventListener('click', closeAddModal);
+
+  if (el.btnAddDestSave) {
+    el.btnAddDestSave.addEventListener('click', () => {
+      const rawText = el.inputAddCoords ? el.inputAddCoords.value : '';
+      const namePrefix = el.inputAddName ? el.inputAddName.value : '';
+      const { entries, error } = parseCoordinateEntries(rawText, namePrefix);
+
+      if (error) {
+        if (el.addDestError) {
+          el.addDestError.textContent = error;
+          el.addDestError.style.display = 'block';
+        }
+        return;
+      }
+
+      state.savedDestinations.push(...entries);
+      persistSavedDestinations();
+      renderSavedDestinations();
+
+      if (el.inputAddName) el.inputAddName.value = '';
+      if (el.inputAddCoords) el.inputAddCoords.value = '';
+      closeAddModal();
+
+      audio.init();
+      audio.playLockTone();
+
+      // Switch compass immediately to the first newly added destination
+      selectDestination(entries[0].id);
+    });
+  }
+
+  if (el.btnClearSaved) {
+    el.btnClearSaved.addEventListener('click', () => {
+      const wasSavedActive = state.savedDestinations.some(d => d.id === state.activeDestId);
+      state.savedDestinations = [];
+      persistSavedDestinations();
+      renderSavedDestinations();
+      closeAddModal();
+
+      audio.init();
+      audio.playBlip();
+
+      if (wasSavedActive) {
+        selectDestination('apt_2');
+      }
+    });
+  }
 
   // Error margin quick-select pills (2m - 20m)
   document.querySelectorAll('.margin-pill').forEach(pill => {
@@ -1505,8 +1783,20 @@ function init() {
   startGpsPolling();
   initBarometer();
 
-  // Set initial default destination (Apartment 2) & default 10m margin
-  selectDestination('apt_2');
+  // Load saved destinations from localStorage & render pills
+  loadSavedDestinations();
+  renderSavedDestinations();
+
+  // Restore last active destination if valid, otherwise default to Apartment 2
+  let initialDest = 'apt_2';
+  try {
+    const storedDest = localStorage.getItem(STORAGE_KEYS.ACTIVE_DEST);
+    if (storedDest && (DESTINATIONS[storedDest] || state.savedDestinations.some(d => d.id === storedDest))) {
+      initialDest = storedDest;
+    }
+  } catch (e) {}
+
+  selectDestination(initialDest);
   setErrorMargin(state.errorMarginMeters, false);
 
   // Initial Floor UI render
