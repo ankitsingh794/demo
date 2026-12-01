@@ -74,6 +74,25 @@ A 100% dynamic, multi-sensor vertical tracking module that automatically switche
 
 ---
 
+## 📊 Floor Altitude Calibration Data Lab ([calibrate.html](file:///c:/Project/demo/calibrate.html))
+
+A dedicated backpage calibration system for collecting referential multi-device floor data, storing readings in `localStorage`, and exporting CSV datasets:
+
+* **Custom Floor Naming & Device Tagging**: Name any floor freely (e.g., `Ground Floor`, `1st Floor`, `Basement 1`, `Rooftop`, `Lab`) or tap presets, with an editable `Device Tag` and `Site Label` for combining data across multiple phones/browsers.
+* **Comprehensive Chrome / Browser Sensor Capture (50+ CSV Columns)**:
+  - **Geolocation**: `latitude`, `longitude`, `gps_accuracy_m`, `gps_altitude_m`, `gps_altitude_accuracy_m`, `gps_heading_deg`, `gps_speed_mps`
+  - **Barometer**: `baro_pressure_hpa`, `baro_isa_alt_m`, `baro_delta_alt_m`
+  - **IMU / Motion**: `Accelerometer`, `LinearAccelerationSensor`, `GravitySensor`, `Gyroscope`, `DeviceMotionEvent`, and vertical linear acceleration `vertical_a_up`
+  - **Orientation & Magnetometer**: `AbsoluteOrientationSensor` quaternions (`quat_x..w`), Euler angles (`orient_alpha/beta/gamma`), `webkitCompassHeading`, plus 3-axis `Magnetometer` flux (`mag_x_ut`, `mag_y_ut`, `mag_z_ut`, `mag_total_ut`)
+  - **Environmental Context**: `AmbientLightSensor` (`illuminance_lux`), `NetworkInformation` (`net_effective_type`, `net_type`, `net_downlink_mbps`, `net_rtt_ms`), `Battery` API, and `user_agent`
+* **Capture Modes**: Instant `SNAPSHOT (1 ROW)`, `10s BURST CAPTURE`, and `START CONTINUOUS` (1 Hz / 2 Hz / 5 Hz).
+* **LocalStorage & CSV Downloads**:
+  - `⬇ DOWNLOAD ALL CSV` (all raw samples across all floors)
+  - `📊 FLOOR SUMMARY CSV` (per-floor, per-device mean, std-dev, min, and max statistics)
+  - Per-floor `⬇ CSV` download buttons and individual floor delete controls.
+
+---
+
 ## 🚀 How to Run
 
 Open [index.html](file:///c:/Project/demo/index.html) in any mobile or desktop browser:

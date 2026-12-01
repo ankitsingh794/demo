@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>AetherLock // Floor Altitude Calibration Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Noto+Sans+JP:wght@500;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=7.0">
+  <link rel="stylesheet" href="calibrate.css?v=7.0">
+</head>
+<body class="anime-body">
+  <canvas id="mana-canvas"></canvas>
+
+  <div class="hud-container cal-container">
+    <!-- Top Header -->
+    <header class="hud-header cal-header">
+      <div class="hud-top-line">
+        <span class="hud-tag">AETHER-CAL // BACKPAGE DATA LAB</span>
+        <a href="index.html" class="btn-hud-tiny btn-back-compass">← COMPASS HUD</a>
+      </div>
+      <div class="cal-title-row">
+        <div>
+          <h1 class="hud-title">FLOOR CALIBRATION LAB</h1>
+          <p class="cal-subtitle">Multi-device referential altitude &amp; sensor collector (LocalStorage → CSV)</p>
+        </div>
+        <span class="hud-status-badge" id="cal-gps-badge">
+          <span class="badge-dot"></span>
+          <span id="cal-gps-status">INIT SENSORS...</span>
+        </span>
+      </div>
+
+      <div class="cal-top-actions">
+        <button type="button" class="btn-hud" id="btn-cal-activate-sensors">📱 ACTIVATE ALL SENSORS</button>
+        <button type="button" class="btn-hud" id="btn-cal-refresh-gps">📍 FORCE GPS FIX</button>
+      </div>
+    </header>
+
+    <!-- 1. Floor & Device Tagging + Capture Controls -->
+    <section class="cal-card">
+      <div class="cal-card-header">
+        <span class="cal-card-title">🏷️ FLOOR &amp; DEVICE CAPTURE SETUP</span>
+        <span class="cal-rec-indicator" id="cal-rec-indicator">STANDBY</span>
+      </div>
+
+      <div class="cal-form-grid">
+        <div class="input-block">
+          <label for="cal-device-tag">DEVICE TAG (FOR MULTI-DEVICE MERGE):</label>
+          <input type="text" id="cal-device-tag" class="hud-text-input" placeholder="e.g. Pixel-7, iPhone-15, Laptop">
+        </div>
+        <div class="input-block">
+          <label for="cal-site-label">BUILDING / SITE NAME (OPTIONAL):</label>
+          <input type="text" id="cal-site-label" class="hud-text-input" placeholder="e.g. Apartment 2, College Block">
+        </div>
+      </div>
+
+      <div class="input-block">
+        <label for="cal-floor-name">FLOOR NAME (TYPE ANY NAME OR TAP PRESET):</label>
+        <input type="text" id="cal-floor-name" class="hud-text-input" value="Ground Floor" placeholder="e.g. Ground Floor, 1st Floor, Basement 1, Lab">
+        <div class="floor-preset-chips" id="floor-preset-chips">
+          <button type="button" class="cal-chip" data-floor="Basement 2">B2</button>
+          <button type="button" class="cal-chip" data-floor="Basement 1">B1</button>
+          <button type="button" class="cal-chip active" data-floor="Ground Floor">Ground</button>
+          <button type="button" class="cal-chip" data-floor="1st Floor">1st Floor</button>
+          <button type="button" class="cal-chip" data-floor="2nd Floor">2nd Floor</button>
+          <button type="button" class="cal-chip" data-floor="3rd Floor">3rd Floor</button>
+          <button type="button" class="cal-chip" data-floor="4th Floor">4th Floor</button>
+          <button type="button" class="cal-chip" data-floor="Rooftop">Rooftop</button>
+        </div>
+      </div>
+
+      <div class="cal-form-grid cal-form-rate-row">
+        <div class="input-block">
+          <label for="cal-sample-rate">CONTINUOUS / BURST RATE:</label>
+          <select id="cal-sample-rate" class="hud-select">
+            <option value="1000">1 Hz (Every 1.0s)</option>
+            <option value="500" selected>2 Hz (Every 0.5s — Recommended)</option>
+            <option value="200">5 Hz (Every 0.2s — High Rate)</option>
+          </select>
+        </div>
+        <div class="input-block">
+          <label for="cal-floor-notes">POSITION NOTE (OPTIONAL):</label>
+          <input type="text" id="cal-floor-notes" class="hud-text-input" placeholder="e.g. Near window, Center corridor, Stairs">
+        </div>
+      </div>
+
+      <div class="cal-capture-buttons">
+        <button type="button" class="btn-hud btn-cal-primary" id="btn-cal-snapshot">📸 SNAPSHOT (1 ROW)</button>
+        <button type="button" class="btn-hud btn-cal-burst" id="btn-cal-burst">⚡ 10s BURST CAPTURE</button>
+        <button type="button" class="btn-hud btn-cal-continuous" id="btn-cal-continuous">▶ START CONTINUOUS</button>
+      </div>
+      <div class="cal-burst-progress" id="cal-burst-progress" style="display: none;">
+        <div class="cal-burst-bar"><div class="cal-burst-fill" id="cal-burst-fill"></div></div>
+        <span id="cal-burst-text">Recording 0 / 20...</span>
+      </div>
+    </section>
+
+    <!-- 2. Live Chrome / Browser Sensor Readings -->
+    <section class="cal-card">
+      <div class="cal-card-header">
+        <span class="cal-card-title">🛰️ LIVE BROWSER SENSOR TELEMETRY</span>
+        <span class="cal-sensor-count" id="cal-sensor-active-count">0 SENSORS ACTIVE</span>
+      </div>
+
+      <div class="cal-sensor-grid">
+        <div class="cal-sensor-box">
+          <div class="sensor-box-top">
+            <span>GPS GEOLOCATION</span>
+            <span class="sensor-pill" id="stat-gps">WAIT</span>
+          </div>
+          <div class="sensor-kv"><span>Altitude (Z):</span> <strong id="live-gps-alt">--</strong></div>
+          <div class="sensor-kv"><span>Alt Accuracy:</span> <strong id="live-gps-alt-acc">--</strong></div>
+          <div class="sensor-kv"><span>Lat / Lng:</span> <strong id="live-gps-coords">--</strong></div>
+          <div class="sensor-kv"><span>Horiz Acc / Spd:</span> <strong id="live-gps-acc">--</strong></div>
+        </div>
+
+        <div class="cal-sensor-box">
+          <div class="sensor-box-top">
+            <span>BAROMETER (PRESSURE)</span>
+            <span class="sensor-pill" id="stat-baro">CHECK</span>
+          </div>
+          <div class="sensor-kv"><span>Pressure:</span> <strong id="live-baro-hpa">--</strong></div>
+          <div class="sensor-kv"><span>ISA Alt Est:</span> <strong id="live-baro-alt">--</strong></div>
+          <div class="sensor-kv"><span>Δ Alt (vs 1st):</span> <strong id="live-baro-delta">--</strong></div>
+          <div class="sensor-kv"><span>Origin API:</span> <strong id="live-baro-api">Barometer</strong></div>
+        </div>
+
+        <div class="cal-sensor-box">
+          <div class="sensor-box-top">
+            <span>IMU / ACCEL / GRAVITY</span>
+            <span class="sensor-pill" id="stat-imu">CHECK</span>
+          </div>
+          <div class="sensor-kv"><span>Lin Acc (X,Y,Z):</span> <strong id="live-lin-acc">--</strong></div>
+          <div class="sensor-kv"><span>Vertical a_up:</span> <strong id="live-aup">--</strong></div>
+          <div class="sensor-kv"><span>Gravity (X,Y,Z):</span> <strong id="live-gravity">--</strong></div>
+          <div class="sensor-kv"><span>Gyro (α,β,γ):</span> <strong id="live-gyro">--</strong></div>
+        </div>
+
+        <div class="cal-sensor-box">
+          <div class="sensor-box-top">
+            <span>MAGNETOMETER &amp; ENV</span>
+            <span class="sensor-pill" id="stat-mag">CHECK</span>
+          </div>
+          <div class="sensor-kv"><span>Mag (X,Y,Z):</span> <strong id="live-mag-xyz">--</strong></div>
+          <div class="sensor-kv"><span>Mag Total |B|:</span> <strong id="live-mag-total">--</strong></div>
+          <div class="sensor-kv"><span>Orient (α,β,γ):</span> <strong id="live-orient">--</strong></div>
+          <div class="sensor-kv"><span>Light / Net / Bat:</span> <strong id="live-env-misc">--</strong></div>
+        </div>
+      </div>
+
+      <div class="cal-chrome-tip" id="cal-chrome-tip">
+        💡 <strong>Chrome Multi-Sensor Tip:</strong> On Android Chrome, GPS altitude comes via HTTPS/Location, while <code>Barometer</code>, <code>Magnetometer</code>, and <code>AmbientLightSensor</code> may require enabling <code>chrome://flags/#enable-generic-sensor-extra-classes</code>. Unsupported sensors cleanly log empty fields without blocking export.
+      </div>
+    </section>
+
+    <!-- 3. LocalStorage Summary & CSV Export -->
+    <section class="cal-card">
+      <div class="cal-card-header">
+        <span class="cal-card-title">💾 STORED FLOOR DATA (LOCALSTORAGE → CSV)</span>
+        <span class="cal-total-badge" id="cal-total-samples">0 SAMPLES</span>
+      </div>
+
+      <div class="cal-export-bar">
+        <button type="button" class="btn-hud btn-save" id="btn-export-all-csv">⬇ DOWNLOAD ALL CSV</button>
+        <button type="button" class="btn-hud btn-cal-summary" id="btn-export-summary-csv">📊 FLOOR SUMMARY CSV</button>
+        <button type="button" class="btn-hud btn-danger-tiny" id="btn-clear-cal-data">🗑 CLEAR ALL</button>
+      </div>
+
+      <div class="cal-floor-summary-list" id="cal-floor-summary-list">
+        <div class="cal-empty-state">No floor calibration samples recorded yet. Name a floor above and press Snapshot, Burst, or Start Continuous.</div>
+      </div>
+
+      <div class="cal-recent-wrapper">
+        <div class="cal-recent-header">RECENT CAPTURED SAMPLES (LAST 8 ROWS)</div>
+        <div class="cal-table-scroll">
+          <table class="cal-table" id="cal-recent-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Device</th>
+                <th>Floor</th>
+                <th>GPS Alt</th>
+                <th>±Acc</th>
+                <th>Baro hPa</th>
+                <th>|Mag| µT</th>
+                <th>a_up</th>
+              </tr>
+            </thead>
+            <tbody id="cal-recent-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="calibrate.js?v=7.0"></script>
+</body>
+</html>
