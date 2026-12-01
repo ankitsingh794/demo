@@ -74,9 +74,9 @@ A 100% dynamic, multi-sensor vertical tracking module that automatically switche
 
 ---
 
-## 📊 Floor Altitude Calibration Data Lab ([calibrate.html](file:///c:/Project/demo/calibrate.html))
+## 📊 Floor Altitude Calibration Data Lab (`#/calibrate`)
 
-A dedicated backpage calibration system for collecting referential multi-device floor data, storing readings in `localStorage`, and exporting CSV datasets:
+Integrated into the single-page application via client-side hash routing (`#/compass` ↔ `#/calibrate`, accessible from the top nav bar or `📊 LAB` button), collecting referential multi-device floor data in `localStorage` and exporting CSV datasets:
 
 * **Custom Floor Naming & Device Tagging**: Name any floor freely (e.g., `Ground Floor`, `1st Floor`, `Basement 1`, `Rooftop`, `Lab`) or tap presets, with an editable `Device Tag` and `Site Label` for combining data across multiple phones/browsers.
 * **Comprehensive Chrome / Browser Sensor Capture (50+ CSV Columns)**:

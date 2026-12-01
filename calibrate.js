@@ -1,9 +1,11 @@
 /**
- * AetherLock // Floor Altitude & Multi-Sensor Calibration Data Lab (Backpage)
+ * AetherLock // Floor Altitude & Multi-Sensor Calibration Data Lab
  * Collects referential floor data across devices using every browser sensor API
  * available in Chrome / Edge / Safari, stores per-floor rows in localStorage,
  * and exports raw & summary datasets as CSV.
  */
+(function () {
+  'use strict';
 
 const CAL_STORAGE_KEYS = {
   SAMPLES: 'aetherlock_floor_cal_samples_v1',
@@ -192,48 +194,6 @@ function saveMetaPreferences() {
     if (dom.calDeviceTag) localStorage.setItem(CAL_STORAGE_KEYS.DEVICE_TAG, dom.calDeviceTag.value.trim());
     if (dom.calSiteLabel) localStorage.setItem(CAL_STORAGE_KEYS.SITE_LABEL, dom.calSiteLabel.value.trim());
   } catch (e) {}
-}
-
-// ============================================================================
-// Starfield Background (lightweight canvas)
-// ============================================================================
-function initStarfield() {
-  const canvas = document.getElementById('mana-canvas');
-  if (!canvas || !canvas.getContext) return;
-  const ctx = canvas.getContext('2d');
-  const resize = () => {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-  };
-  resize();
-  window.addEventListener('resize', resize);
-
-  const dots = Array.from({ length: 45 }, () => ({
-    x: Math.random() * canvas.width,
-    y: Math.random() * canvas.height,
-    r: Math.random() * 1.8 + 0.5,
-    s: Math.random() * 0.35 + 0.1,
-    a: Math.random() * 0.5 + 0.2
-  }));
-
-  function tick() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    dots.forEach(d => {
-      d.y -= d.s;
-      if (d.y < 0) {
-        d.y = canvas.height;
-        d.x = Math.random() * canvas.width;
-      }
-      ctx.beginPath();
-      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-      ctx.fillStyle = '#00f2fe';
-      ctx.globalAlpha = d.a;
-      ctx.fill();
-    });
-    ctx.globalAlpha = 1;
-    requestAnimationFrame(tick);
-  }
-  requestAnimationFrame(tick);
 }
 
 // ============================================================================
@@ -1118,7 +1078,6 @@ function initCalListeners() {
 
 function initCalibrationLab() {
   cacheCalDom();
-  initStarfield();
   loadMetaPreferences();
   loadSamples();
   initCalListeners();
@@ -1133,12 +1092,21 @@ function initCalibrationLab() {
   initGenericSensors();
   calState.sensorsStarted = true;
 
-  // Refresh live readout UI smoothly at 5 Hz
+  // Refresh live readout UI smoothly at 5 Hz when calibration route is visible
   setInterval(renderLiveTelemetry, 200);
 }
+
+window.AetherCalLab = {
+  onEnter: function () {
+    renderStoredSummary();
+    renderLiveTelemetry();
+  }
+};
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', initCalibrationLab);
 } else {
   initCalibrationLab();
 }
+
+})();

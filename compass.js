@@ -222,6 +222,7 @@ let el = {};
 
 function cacheElements() {
   const ids = [
+    'nav-route-compass', 'nav-route-calibrate', 'view-compass', 'view-calibrate',
     'target-coords-text', 'hud-status-badge', 'lock-state-text', 'compass-wrapper',
     'needle-assembly', 'hero-card', 'lock-tag', 'val-distance-big', 'val-distance-unit',
     'margin-delta-text', 'margin-bar-fill', 'val-bearing', 'val-bearing-cardinal',
@@ -1773,6 +1774,50 @@ function initEventListeners() {
 }
 
 // ============================================================================
+// SPA Client-Side Hash Router (#/compass <-> #/calibrate)
+// ============================================================================
+function resolveRouteFromHash() {
+  const h = (window.location.hash || '').toLowerCase();
+  if (h === '#/calibrate' || h === '#calibrate' || h.startsWith('#/calibrate?')) {
+    return 'calibrate';
+  }
+  return 'compass';
+}
+
+function applyRoute(routeName) {
+  const isCal = routeName === 'calibrate';
+  const container = document.querySelector('.hud-container');
+
+  if (el.viewCompass) el.viewCompass.style.display = isCal ? 'none' : 'flex';
+  if (el.viewCalibrate) el.viewCalibrate.style.display = isCal ? 'flex' : 'none';
+
+  if (el.navRouteCompass) el.navRouteCompass.classList.toggle('active', !isCal);
+  if (el.navRouteCalibrate) el.navRouteCalibrate.classList.toggle('active', isCal);
+
+  if (container) container.classList.toggle('route-calibrate-active', isCal);
+
+  document.title = isCal
+    ? 'AetherLock // Floor Calibration Lab'
+    : 'AetherLock // Anime Geo-Lock Compass';
+
+  window.scrollTo({ top: 0, behavior: 'instant' });
+
+  if (isCal && window.AetherCalLab && typeof window.AetherCalLab.onEnter === 'function') {
+    window.AetherCalLab.onEnter();
+  } else if (!isCal) {
+    renderDashboard();
+    renderFloorTelemetry();
+  }
+}
+
+function initRouter() {
+  window.addEventListener('hashchange', () => {
+    applyRoute(resolveRouteFromHash());
+  });
+  applyRoute(resolveRouteFromHash());
+}
+
+// ============================================================================
 // Initialization Entry Point
 // ============================================================================
 function init() {
@@ -1799,8 +1844,9 @@ function init() {
   selectDestination(initialDest);
   setErrorMargin(state.errorMarginMeters, false);
 
-  // Initial Floor UI render
+  // Initial Floor UI render & SPA Route Sync
   renderFloorTelemetry();
+  initRouter();
 
   // Start 60fps render loop
   requestAnimationFrame(animationFrame);

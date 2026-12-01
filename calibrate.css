@@ -1,9 +1,8 @@
 /* ==========================================================================
-   AetherLock // Calibration Backpage Lab Styles
+   AetherLock // Calibration Data Lab Route View Styles
    ========================================================================== */
-.cal-container {
-  max-width: 680px;
-  padding-bottom: 28px;
+#view-calibrate {
+  padding-bottom: 24px;
 }
 
 .cal-header {
