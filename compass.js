@@ -6,6 +6,10 @@
  *  - College Ground: 22.576607, 88.427406
  *  - Apartment 1:    22.593239, 88.431552
  *  - Apartment 2:    22.5927222, 88.4312336
+ *  - College 1:      22.575905, 88.427969
+ *  - College 2:      22.575548, 88.428161
+ *  - College 3:      22.576110, 88.427554
+ *  - College 4:      22.575888, 88.428034
  */
 
 // ============================================================================
@@ -29,6 +33,30 @@ const DESTINATIONS = {
     name: 'Apartment 2',
     lat: 22.5927222,
     lng: 88.4312336
+  },
+  college_1: {
+    id: 'college_1',
+    name: 'College 1',
+    lat: 22.575905,
+    lng: 88.427969
+  },
+  college_2: {
+    id: 'college_2',
+    name: 'College 2',
+    lat: 22.575548,
+    lng: 88.428161
+  },
+  college_3: {
+    id: 'college_3',
+    name: 'College 3',
+    lat: 22.576110,
+    lng: 88.427554
+  },
+  college_4: {
+    id: 'college_4',
+    name: 'College 4',
+    lat: 22.575888,
+    lng: 88.428034
   }
 };
 
@@ -191,7 +219,8 @@ function cacheElements() {
     'val-heading', 'val-margin-remaining', 'val-margin-status', 'val-current-coords',
     'val-gps-acc', 'val-delta-n', 'val-delta-e', 'val-vector-status', 'btn-sound-toggle',
     'sound-icon', 'btn-enable-sensors', 'btn-refresh-gps', 'btn-test-hold',
-    'dest-college', 'dest-apt1', 'dest-apt2', 'btn-edit-target', 'modal-target',
+    'dest-college', 'dest-apt1', 'dest-apt2', 'dest-college1', 'dest-college2',
+    'dest-college3', 'dest-college4', 'btn-edit-target', 'modal-target',
     'btn-modal-close', 'btn-target-cancel', 'btn-target-save', 'input-target-lat',
     'input-target-lng', 'input-margin', 'input-margin-val',
     // Sphere transformation elements

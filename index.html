@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Noto+Sans+JP:wght@500;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=5.5">
+  <link rel="stylesheet" href="style.css?v=6.0">
 </head>
 <body class="anime-body">
   <!-- Dynamic anime particle starfield canvas -->
@@ -17,7 +17,7 @@
     <!-- Top Anime HUD Header (Compact for all screen resolutions) -->
     <header class="hud-header">
       <div class="hud-top-line">
-        <span class="hud-tag">AETHER-NAV // SYS.v5.5</span>
+        <span class="hud-tag">AETHER-NAV // SYS.v6.0</span>
         <span class="hud-status-badge" id="hud-status-badge">
           <span class="badge-dot"></span>
           <span id="lock-state-text">SEEKING GPS...</span>
@@ -49,6 +49,40 @@
             <span class="dest-meta">
               <strong>Apt 2</strong>
               <small>Current</small>
+            </span>
+          </button>
+        </div>
+
+        <div class="dest-pill-group dest-pill-group-4">
+          <button class="dest-pill dest-pill-compact" data-dest="college_1" id="dest-college1" title="College 1 (22.575905, 88.427969)">
+            <span class="dest-icon">📍</span>
+            <span class="dest-meta">
+              <strong>College 1</strong>
+              <small>Spot 1</small>
+            </span>
+          </button>
+
+          <button class="dest-pill dest-pill-compact" data-dest="college_2" id="dest-college2" title="College 2 (22.575548, 88.428161)">
+            <span class="dest-icon">📍</span>
+            <span class="dest-meta">
+              <strong>College 2</strong>
+              <small>Spot 2</small>
+            </span>
+          </button>
+
+          <button class="dest-pill dest-pill-compact" data-dest="college_3" id="dest-college3" title="College 3 (22.576110, 88.427554)">
+            <span class="dest-icon">📍</span>
+            <span class="dest-meta">
+              <strong>College 3</strong>
+              <small>Spot 3</small>
+            </span>
+          </button>
+
+          <button class="dest-pill dest-pill-compact" data-dest="college_4" id="dest-college4" title="College 4 (22.575888, 88.428034)">
+            <span class="dest-icon">📍</span>
+            <span class="dest-meta">
+              <strong>College 4</strong>
+              <small>Spot 4</small>
             </span>
           </button>
         </div>
@@ -530,6 +564,6 @@
     </div>
   </div>
 
-  <script src="compass.js?v=5.5"></script>
+  <script src="compass.js?v=6.0"></script>
 </body>
 </html>

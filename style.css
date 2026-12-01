@@ -157,12 +157,36 @@ body.anime-body {
 /* Horizontal Compact Destination Switcher */
 .dest-switcher-box {
   width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
 .dest-pill-group {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
+}
+
+.dest-pill-group-4 {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.dest-pill-compact {
+  padding: 4px 3px;
+  gap: 3px;
+  min-height: 34px;
+}
+
+.dest-pill-compact .dest-icon {
+  font-size: 0.85rem;
+}
+
+.dest-pill-compact .dest-meta strong {
+  font-size: 0.58rem;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
 }
 
 .dest-pill {
@@ -1459,6 +1483,12 @@ body.anime-body {
   }
   .hud-footer {
     grid-template-columns: repeat(2, 1fr);
+  }
+  .dest-pill-compact .dest-icon {
+    font-size: 0.72rem;
+  }
+  .dest-pill-compact .dest-meta strong {
+    font-size: 0.54rem;
   }
 }
 
