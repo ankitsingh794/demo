@@ -11,7 +11,7 @@ Switch instantly between saved locations with one tap:
 1. 🎓 **College Ground**: `22.576607° N, 88.427406° E`
 2. 🏢 **Apartment 1**: `22.593239° N, 88.431552° E`
 3. 🏠 **Apartment 2**: `22.5927222° N, 88.4312336° E`
-* **Geo-Lock Error Margin**: `10.0 meters` (Configurable via CUSTOM button)
+* **Geo-Lock Error Margin**: Default `10.0 meters` with instant 1-tap quick-select buttons (`2m`, `4m`, `6m`, `8m`, `10m`, `12m`, `14m`, `16m`, `18m`, `20m`) on the HUD and in the `CUSTOM` modal.
 
 ---
 

@@ -197,8 +197,9 @@ function cacheElements() {
     // Sphere transformation elements
     'sphere-overlay', 'sphere-svg', 'sphere-mana-circle', 'sphere-liquid-rect',
     'sphere-wave-crest', 'sphere-outer-arc', 'sphere-val-pct', 'sphere-val-time',
-    'sphere-val-status', 'hold-sphere-card', 'hold-icon', 'hold-badge', 'hold-bar-fill',
-    'hold-hint', 'hold-status-pct', 'banner-lock-heading', 'banner-lock-sub',
+    'sphere-val-status', 'hold-sphere-card', 'hold-icon', 'hold-title-text', 'hold-badge',
+    'hold-bar-fill', 'hold-hint', 'hold-status-pct', 'banner-lock-heading', 'banner-lock-sub',
+    'val-margin-threshold', 'diag-margin-title',
     // Z-Axis Floor elements
     'floor-card', 'floor-trend-icon', 'floor-trend-badge', 'val-floor-number',
     'val-floor-name', 'floor-base-tag', 'v-gauge-marker', 'val-rel-altitude', 'val-raw-altitude',
@@ -452,7 +453,7 @@ function selectDestination(destKey) {
   if (el.compassWrapper) el.compassWrapper.classList.remove('sphere-complete', 'charging-sphere');
   if (el.sphereManaCircle) el.sphereManaCircle.setAttribute('fill', 'url(#sphere-grad-active)');
   if (el.bannerLockHeading) el.bannerLockHeading.textContent = "TARGET GEO-LOCKED!";
-  if (el.bannerLockSub) el.bannerLockSub.textContent = "WITHIN 10-METER MARGIN";
+  if (el.bannerLockSub) el.bannerLockSub.textContent = `WITHIN ${state.errorMarginMeters}-METER MARGIN`;
 
   // Update active pill UI
   document.querySelectorAll('.dest-pill').forEach(pill => {
@@ -472,6 +473,51 @@ function selectDestination(destKey) {
   audio.init();
   audio.playBlip();
   updateTelemetry();
+}
+
+/**
+ * Updates the active Geo-Lock error margin (2m - 20m) across all HUD elements and telemetry
+ */
+function setErrorMargin(meters, playSound = true) {
+  const val = parseFloat(meters);
+  if (isNaN(val) || val <= 0) return;
+
+  state.errorMarginMeters = val;
+
+  // Highlight matching margin quick pill
+  document.querySelectorAll('.margin-pill').forEach(pill => {
+    const m = parseFloat(pill.getAttribute('data-margin'));
+    pill.classList.toggle('active', m === val);
+  });
+
+  // Sync modal slider
+  if (el.inputMargin) el.inputMargin.value = val;
+  if (el.inputMarginVal) el.inputMarginVal.textContent = `${val} m`;
+
+  renderMarginLabels();
+
+  if (playSound) {
+    audio.init();
+    audio.playBlip();
+  }
+
+  updateTelemetry();
+}
+
+/**
+ * Keeps all margin-dependent UI labels synced with state.errorMarginMeters
+ */
+function renderMarginLabels() {
+  const m = state.errorMarginMeters;
+  if (el.holdTitleText) el.holdTitleText.textContent = `${m}m ANCHOR SPHERE // 15s HOLD`;
+  if (el.valMarginThreshold) el.valMarginThreshold.textContent = `MARGIN: ±${m.toFixed(1)}m`;
+  if (el.diagMarginTitle) el.diagMarginTitle.textContent = `DIST TO ${m}m LOCK`;
+  if (el.bannerLockSub && !state.isSphereComplete) {
+    el.bannerLockSub.textContent = `WITHIN ${m}-METER MARGIN`;
+  }
+  if (!state.hasGpsFix && el.holdHint && !state.isSphereComplete && !state.isSimulatingHold) {
+    el.holdHint.textContent = `Walk within ${m}m circle to begin 15s sphere fill`;
+  }
 }
 
 // ============================================================================
@@ -535,7 +581,7 @@ function onGeoLockAcquired() {
   if (el.compassWrapper) el.compassWrapper.classList.add('locked');
   if (el.heroCard) el.heroCard.classList.add('in-range');
   if (el.hudStatusBadge) el.hudStatusBadge.classList.add('locked');
-  if (el.lockStateText) el.lockStateText.textContent = `LOCKED [10m] // ${state.targetName}`;
+  if (el.lockStateText) el.lockStateText.textContent = `LOCKED [${state.errorMarginMeters}m] // ${state.targetName}`;
   if (el.lockTag) el.lockTag.textContent = "GEO-LOCKED";
 }
 
@@ -563,14 +609,15 @@ function renderDashboard() {
     }
   }
 
-  // Margin delta readout (distance remaining to enter the 10m error margin)
+  // Margin delta readout (distance remaining to enter the configured error margin)
   if (state.isArrived) {
     const insideDepth = (margin - dist).toFixed(1);
+    if (el.lockStateText) el.lockStateText.textContent = `LOCKED [${margin}m] // ${state.targetName}`;
     if (el.marginDeltaText) el.marginDeltaText.textContent = `LOCKED: ${insideDepth}m deep inside margin`;
     if (el.valMarginRemaining) el.valMarginRemaining.textContent = `-${insideDepth}`;
-    if (el.valMarginStatus) el.valMarginStatus.textContent = "INSIDE 10m ZONE";
+    if (el.valMarginStatus) el.valMarginStatus.textContent = `INSIDE ${margin}m ZONE`;
   } else {
-    if (el.marginDeltaText) el.marginDeltaText.textContent = `${deltaFromMargin.toFixed(1)}m outside 10m margin`;
+    if (el.marginDeltaText) el.marginDeltaText.textContent = `${deltaFromMargin.toFixed(1)}m outside ${margin}m margin`;
     if (el.valMarginRemaining) el.valMarginRemaining.textContent = `+${deltaFromMargin.toFixed(1)}`;
     if (el.valMarginStatus) el.valMarginStatus.textContent = "APPROACHING";
   }
@@ -783,7 +830,7 @@ function animationFrame(time) {
     } else if (isInsideHoldZone) {
       el.sphereValStatus.textContent = "CHARGING SPHERE";
     } else {
-      el.sphereValStatus.textContent = "HOLD IN 10m ZONE";
+      el.sphereValStatus.textContent = `HOLD IN ${state.errorMarginMeters}m ZONE`;
     }
   }
 
@@ -807,7 +854,7 @@ function animationFrame(time) {
     } else {
       el.holdSphereCard.classList.remove('charging', 'complete');
       if (el.holdIcon) el.holdIcon.textContent = "⏳";
-      if (el.holdHint) el.holdHint.textContent = "Walk within 10m circle to begin 15s sphere fill";
+      if (el.holdHint) el.holdHint.textContent = `Walk within ${state.errorMarginMeters}m circle to begin 15s sphere fill`;
     }
   }
 
@@ -1232,6 +1279,14 @@ function initEventListeners() {
     });
   });
 
+  // Error margin quick-select pills (2m - 20m)
+  document.querySelectorAll('.margin-pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      const marginVal = parseFloat(pill.getAttribute('data-margin'));
+      setErrorMargin(marginVal);
+    });
+  });
+
   // Sound toggle
   if (el.btnSoundToggle) {
     el.btnSoundToggle.addEventListener('click', () => {
@@ -1313,7 +1368,6 @@ function initEventListeners() {
       state.targetName = 'Custom Target';
       state.targetLat = nLat;
       state.targetLng = nLng;
-      state.errorMarginMeters = nMargin || 10;
       state.holdSeconds = 0.0;
       state.isSphereComplete = false;
 
@@ -1324,7 +1378,7 @@ function initEventListeners() {
       }
       if (el.modalTarget) el.modalTarget.style.display = 'none';
 
-      updateTelemetry();
+      setErrorMargin(nMargin || 10, false);
     });
   }
 
@@ -1422,8 +1476,9 @@ function init() {
   startGpsPolling();
   initBarometer();
 
-  // Set initial default destination (Apartment 2)
+  // Set initial default destination (Apartment 2) & default 10m margin
   selectDestination('apt_2');
+  setErrorMargin(state.errorMarginMeters, false);
 
   // Initial Floor UI render
   renderFloorTelemetry();

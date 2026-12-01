@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Noto+Sans+JP:wght@500;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=5.0">
+  <link rel="stylesheet" href="style.css?v=5.5">
 </head>
 <body class="anime-body">
   <!-- Dynamic anime particle starfield canvas -->
@@ -17,7 +17,7 @@
     <!-- Top Anime HUD Header (Compact for all screen resolutions) -->
     <header class="hud-header">
       <div class="hud-top-line">
-        <span class="hud-tag">AETHER-NAV // SYS.v5.0</span>
+        <span class="hud-tag">AETHER-NAV // SYS.v5.5</span>
         <span class="hud-status-badge" id="hud-status-badge">
           <span class="badge-dot"></span>
           <span id="lock-state-text">SEEKING GPS...</span>
@@ -292,7 +292,7 @@
         <div class="hold-header">
           <div class="hold-title-row">
             <span class="hold-icon" id="hold-icon">⏳</span>
-            <span class="hold-title">10m ANCHOR SPHERE // 15s HOLD</span>
+            <span class="hold-title" id="hold-title-text">10m ANCHOR SPHERE // 15s HOLD</span>
           </div>
           <span class="hold-badge" id="hold-badge">0.0s / 15.0s</span>
         </div>
@@ -320,15 +320,32 @@
           <span class="hero-distance-unit" id="val-distance-unit">METERS</span>
         </div>
 
-        <!-- 10m Margin Progress / Delta Bar -->
+        <!-- Margin Progress / Delta Bar -->
         <div class="margin-progress-wrapper">
           <div class="margin-bar-labels">
-            <span id="margin-delta-text">-- outside 10m threshold</span>
-            <span class="margin-threshold-label">MARGIN: ±10.0m</span>
+            <span id="margin-delta-text">-- outside 10m margin</span>
+            <span class="margin-threshold-label" id="val-margin-threshold">MARGIN: ±10.0m</span>
           </div>
           <div class="margin-bar-track">
             <div class="margin-bar-fill" id="margin-bar-fill" style="width: 0%;"></div>
-            <div class="margin-marker-10m" title="10 Meter Threshold"></div>
+            <div class="margin-marker-10m" title="Geo-Lock Threshold"></div>
+          </div>
+        </div>
+
+        <!-- Quick Error Margin Selector (2m - 20m) -->
+        <div class="margin-selector-bar">
+          <span class="margin-sel-label">GEO-LOCK ERROR MARGIN:</span>
+          <div class="margin-pill-grid" id="margin-pill-grid">
+            <button type="button" class="margin-pill" data-margin="2">2m</button>
+            <button type="button" class="margin-pill" data-margin="4">4m</button>
+            <button type="button" class="margin-pill" data-margin="6">6m</button>
+            <button type="button" class="margin-pill" data-margin="8">8m</button>
+            <button type="button" class="margin-pill active" data-margin="10">10m</button>
+            <button type="button" class="margin-pill" data-margin="12">12m</button>
+            <button type="button" class="margin-pill" data-margin="14">14m</button>
+            <button type="button" class="margin-pill" data-margin="16">16m</button>
+            <button type="button" class="margin-pill" data-margin="18">18m</button>
+            <button type="button" class="margin-pill" data-margin="20">20m</button>
           </div>
         </div>
       </div>
@@ -345,9 +362,9 @@
           <span class="diag-footer">FACING: <strong id="val-heading">000° (N)</strong></span>
         </div>
 
-        <!-- Card 2: Distance to 10m Boundary -->
+        <!-- Card 2: Distance to Margin Boundary -->
         <div class="diag-card" id="card-margin-delta">
-          <span class="diag-title">DIST TO 10m LOCK</span>
+          <span class="diag-title" id="diag-margin-title">DIST TO 10m LOCK</span>
           <div class="diag-val-row">
             <span class="diag-val-big" id="val-margin-remaining">--</span>
             <span class="diag-val-sub">m</span>
@@ -500,7 +517,7 @@
           <div class="input-block">
             <label>GEO-LOCK MARGIN (METERS):</label>
             <div class="margin-slider-wrap">
-              <input type="range" id="input-margin" min="5" max="50" value="10" step="1" class="hud-slider">
+              <input type="range" id="input-margin" min="2" max="20" value="10" step="2" class="hud-slider">
               <span class="margin-slider-val" id="input-margin-val">10 m</span>
             </div>
           </div>
@@ -513,6 +530,6 @@
     </div>
   </div>
 
-  <script src="compass.js?v=5.0"></script>
+  <script src="compass.js?v=5.5"></script>
 </body>
 </html>

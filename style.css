@@ -776,6 +776,61 @@ body.anime-body {
   background: linear-gradient(90deg, #00b894, var(--neon-green));
 }
 
+/* Quick Error Margin Selector (2m - 20m) */
+.margin-selector-bar {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(0, 242, 254, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.margin-sel-label {
+  font-family: var(--font-hud);
+  font-size: 0.62rem;
+  letter-spacing: 0.9px;
+  color: var(--neon-gold);
+}
+
+.margin-pill-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+
+.margin-pill {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(10, 20, 40, 0.85);
+  border: 1px solid rgba(0, 242, 254, 0.25);
+  color: var(--text-secondary);
+  border-radius: 6px;
+  padding: 5px 2px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: center;
+}
+
+.margin-pill:hover {
+  background: rgba(0, 242, 254, 0.16);
+  border-color: var(--neon-cyan);
+  color: #ffffff;
+}
+
+.margin-pill.active {
+  background: rgba(255, 210, 0, 0.2);
+  border-color: var(--neon-gold);
+  color: var(--neon-gold);
+  box-shadow: 0 0 10px rgba(255, 210, 0, 0.35);
+  text-shadow: 0 0 6px rgba(255, 210, 0, 0.6);
+}
+
+.margin-pill:active {
+  transform: scale(0.95);
+}
+
 /* ==========================================================================
    Diagnostics Matrix Grid
    ========================================================================== */
